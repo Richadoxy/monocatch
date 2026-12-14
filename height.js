@@ -29,16 +29,16 @@ function createHeightPlot(host, range) {
     const times = Array.from({length:1+Math.floor(duration/tick)},(_,i)=>tick*i)
     host.innerHTML = `<svg viewBox="0 0 ${width} 178" width="100%" aria-hidden="true" fill="var(--muted)" font-size="12">
       <text y="16" font-weight="550" font-size="14" fill="var(--ink)">Object height (m)</text>
-      <text x="${width-1}" y="16" text-anchor="end" fill="var(--primary)" font-weight="620" font-size="16"></text>
+      <text x="${width-1}" y="16" text-anchor="end" fill="var(--ink)" font-weight="620" font-size="16"></text>
       ${[1,1.2,1.4,1.6,1.8].map(h=>`<path d="M32 ${y(h)}H${width-16}" stroke="var(--grid)"/><text y="${y(h)+4}">${h.toFixed(1)}</text>`).join('')}
       ${times.map(i=>`<text x="${x(i)}" y="150" text-anchor="middle">${(i/60).toFixed(1)}</text>`).join('')}
       <text x="${width/2+7}" y="173" text-anchor="middle">Time (s)</text>
       <path d="${path(z)}V133H32Z" fill="var(--accent)" opacity=".048"/>
       ${other.map(t=>`<path d="${path(t.height)}" stroke="var(--comparison)" opacity=".53" stroke-width="1.45" fill="none"/>`).join('')}
       <path d="${path(z)}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M${x(contact)} 39V133" stroke="var(--primary)" stroke-dasharray="3 4"/>
-      <text x="${x(contact)+6}" y="50" fill="var(--primary)">First contact</text>
-      <circle cx="${x(contact)}" cy="${y(z[contact])}" r="3.5" fill="var(--card)" stroke-width="2" stroke="var(--primary)"/>
+      <path d="M${x(contact)} 39V133" stroke="var(--ink)" stroke-dasharray="3 4"/>
+      <text x="${x(contact)+6}" y="50" fill="var(--ink)">First contact</text>
+      <circle cx="${x(contact)}" cy="${y(z[contact])}" r="3.5" fill="var(--card)" stroke-width="2" stroke="var(--ink)"/>
       <g><circle r="10" fill="var(--accent)" opacity=".2"/><circle r="6" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/></g>
     </svg>`
     value = host.querySelectorAll('text')[1]

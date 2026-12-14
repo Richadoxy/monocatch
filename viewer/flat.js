@@ -45,11 +45,11 @@ export function createViewer(canvas) {
     const w = Math.round(canvas.clientWidth*ratio), h = Math.round(canvas.clientHeight*ratio)
     if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h }
     const scale = Math.min(w/size[0],h/size[1]), px = ratio/scale
-    ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#E3F1EB'; ctx.fillRect(0,0,w,h)
+    ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#E9ECF1'; ctx.fillRect(0,0,w,h)
     ctx.setTransform(scale,0,0,scale,w/2-scale*center[0],h/2-scale*center[1])
     ctx.lineCap = ctx.lineJoin = 'round'
     const grid = ctx.createLinearGradient(0,-1.33,0,-.5)
-    grid.addColorStop(0,'#678D8200'); grid.addColorStop(1,'#678D8248')
+    grid.addColorStop(0,'#69758A00'); grid.addColorStop(1,'#69758A48')
     for (let k=-20;k<=20;k++) {
       const a = k*.15
       stroke([project(a,-3,.8),project(a,3,.8)],grid,.85*px)
@@ -57,7 +57,7 @@ export function createViewer(canvas) {
     }
     if (trail) {
       if (compare) paths.forEach((path,i) => {
-        if (i!==selected) stroke(path,'#548F8090',Math.max(1.5*px,.004),[.016,.014])
+        if (i!==selected) stroke(path,'#64718690',Math.max(1.5*px,.004),[.016,.014])
       })
       stroke(paths[selected],'#007963',Math.max(2*px,.006),[.022,.018])
     }
