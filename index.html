@@ -6,18 +6,25 @@
   <title>MonoCatch: Learning to Intercept and Secure Thrown Objects at Close Range</title>
   <meta name="description" content="A robotic hand catches objects thrown at close range using one fixed RGB camera. Explore 12 real-world trials, an interactive simulation and the paper's results.">
   <meta name="theme-color" content="#f3f4f7">
-  <meta name="author" content="Xiyue Dong, Ke Zhang, Jie Tan, Lixin Xu, Jiaju Yin">
+  <meta name="author" content="Xiyue Dong, Ke Zhang, Jie Tan, Lixin Xu, Jiaju Yin, Renjing Xu">
   <meta name="citation_title" content="MonoCatch: Learning to Intercept and Secure Thrown Objects at Close Range">
   <meta name="citation_author" content="Xiyue Dong">
+  <meta name="citation_author_institution" content="The Hong Kong University of Science and Technology (Guangzhou)">
   <meta name="citation_author" content="Ke Zhang">
+  <meta name="citation_author_institution" content="The Hong Kong University of Science and Technology (Guangzhou)">
   <meta name="citation_author" content="Jie Tan">
+  <meta name="citation_author_institution" content="Chongqing University">
   <meta name="citation_author" content="Lixin Xu">
+  <meta name="citation_author_institution" content="The Hong Kong University of Science and Technology (Guangzhou)">
   <meta name="citation_author" content="Jiaju Yin">
+  <meta name="citation_author_institution" content="The Hong Kong University of Science and Technology (Guangzhou)">
+  <meta name="citation_author" content="Renjing Xu">
+  <meta name="citation_author_institution" content="The Hong Kong University of Science and Technology (Guangzhou)">
   <meta name="citation_pdf_url" content="https://richadoxy.github.io/monocatch/monocatch.pdf">
   <link rel="canonical" href="https://richadoxy.github.io/monocatch/">
   <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="mark.svg?v=2">
-  <link rel="stylesheet" href="site.css?v=3">
+  <link rel="stylesheet" href="site.css?v=4">
   <script src="app.js?v=3" defer></script>
   <script src="height.js?v=2" defer></script>
   <script src="replay.js?v=2" defer></script>
@@ -62,13 +69,24 @@
       <div class="hero-copy">
         <h1 id="title">Mono<span>Catch</span></h1>
         <p class="subtitle">Learning to Intercept and Secure<br>Thrown Objects at Close Range</p>
-        <ul class="authors" aria-label="Authors">
-          <li>Xiyue Dong</li>
-          <li>Ke Zhang</li>
-          <li>Jie Tan</li>
-          <li>Lixin Xu</li>
-          <li>Jiaju Yin</li>
-        </ul>
+        <div class="credits">
+          <ul class="authors" aria-label="Authors">
+            <li aria-describedby="hkust-gz co-first">Xiyue Dong<sup aria-hidden="true">1,*</sup></li>
+            <li aria-describedby="hkust-gz co-first">Ke Zhang<sup aria-hidden="true">1,*</sup></li>
+            <li aria-describedby="chongqing">Jie Tan<sup aria-hidden="true">2</sup></li>
+            <li aria-describedby="hkust-gz">Lixin Xu<sup aria-hidden="true">1</sup></li>
+            <li aria-describedby="hkust-gz">Jiaju Yin<sup aria-hidden="true">1</sup></li>
+            <li aria-describedby="hkust-gz corresponding">Renjing Xu<sup aria-hidden="true">1,†</sup></li>
+          </ul>
+          <p class="credit-line">
+            <span id="hkust-gz" title="The Hong Kong University of Science and Technology (Guangzhou)"><sup aria-hidden="true">1</sup> HKUST-GZ</span>
+            <span id="chongqing"><sup aria-hidden="true">2</sup> Chongqing University</span>
+          </p>
+          <p class="credit-line">
+            <span id="co-first"><span aria-hidden="true">*</span> Co-first authors</span>
+            <span id="corresponding"><span aria-hidden="true">†</span> Corresponding author</span>
+          </p>
+        </div>
         <div class="actions">
           <button id="read" class="btn" aria-haspopup="dialog"><svg class="icon"><use href="#i-book"/></svg>Abstract</button>
           <button id="watch" class="btn" aria-haspopup="dialog"><svg class="icon"><use href="#i-play"/></svg>Watch demo</button>
@@ -214,7 +232,7 @@
         </div>
         <pre><code id="bibtex">@unpublished{dongMonoCatch,
   title  = {{MonoCatch}: Learning to Intercept and Secure Thrown Objects at Close Range},
-  author = {Dong, Xiyue and Zhang, Ke and Tan, Jie and Xu, Lixin and Yin, Jiaju},
+  author = {Dong, Xiyue and Zhang, Ke and Tan, Jie and Xu, Lixin and Yin, Jiaju and Xu, Renjing},
   note   = {Manuscript},
   url    = {https://richadoxy.github.io/monocatch/}
 }</code></pre>
