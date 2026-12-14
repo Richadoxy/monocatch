@@ -2,7 +2,7 @@
 :root{
   --ink:#1d2030;--muted:#5a6074;--line:rgba(15,17,25,.09);
   --pale:#f3f4f7;--card:#fff;--tile:#e7eaf0;--night:#06080d;
-  --brand:#103d35;--accent:#007963;--bright:#9adbc9;
+  --title-accent:#708AA8;--brand:#30455F;--accent:#4B6989;--bright:#AFC8E4;
   --plot:#69758a;--grid:#d8dde5;--comparison:#647186;
   --gutter:6.4vw;--radius:18px;
   --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace
@@ -50,7 +50,8 @@ video{background:#050608;width:100%}
   -webkit-backdrop-filter:blur(18px);box-shadow:0 6px 25px #0002150c
 }
 .brand{font-size:18px;font-weight:690;color:var(--brand);letter-spacing:-.035em;line-height:1;justify-self:start}
-.brand span,h1 span,h2 span{color:var(--accent)}
+.brand span,.dark h2 span{color:var(--accent)}
+h1 span,h2 span{color:var(--title-accent)}
 nav,.nav-buttons,.actions,.gallery-control,.cite-head{display:flex;align-items:center}
 nav{gap:clamp(18px,2vw,28px)}
 nav a{padding-block:10px;font-size:13.5px;color:var(--muted);font-weight:430}
@@ -177,7 +178,7 @@ output,#sim-rate,#rate{white-space:nowrap;font-size:.93rem;font-weight:530}
 .video-btn{display:grid;place-items:center;right:13px;width:28px;height:28px;background:#fffe;color:var(--ink);border-radius:50%}
 .video-btn .icon{width:14px;height:14px}
 .clip:hover,.clip:focus-visible{transform:translateY(-3px)}
-.clip:hover .video-btn,.clip:focus-visible .video-btn{background:var(--card);color:#007963}
+.clip:hover .video-btn,.clip:focus-visible .video-btn{background:var(--card);color:#4B6989}
 
 /* Evaluation */
 #results-switch{margin:34px 0}

@@ -59,7 +59,7 @@ export function createViewer(canvas) {
       if (compare) paths.forEach((path,i) => {
         if (i!==selected) stroke(path,'#64718690',Math.max(1.5*px,.004),[.016,.014])
       })
-      stroke(paths[selected],'#007963',Math.max(2*px,.006),[.022,.018])
+      stroke(paths[selected],'#4B6989',Math.max(2*px,.006),[.022,.018])
     }
     const f = Math.min(take.frames-1,Math.max(0,frame)), a = Math.floor(f), b = Math.ceil(f)
     const pts = Array.from({length:30},(_,i)=>mix(point(take,a,i),point(take,b,i),f-a))

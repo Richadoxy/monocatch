@@ -76,7 +76,7 @@ function trajectory({samples, contact}, active) {
     return new THREE.Mesh(tube, material);
   }
   const dashed = new THREE.Group();
-  const material = new THREE.MeshBasicMaterial({color: 0x007963});
+  const material = new THREE.MeshBasicMaterial({color: 0x4B6989});
   const segments = Math.round(curve.getLength() / .041);
   for (let i = 0; i < segments; i++) {
     const from = curve.getPointAt(i / segments);
