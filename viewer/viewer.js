@@ -55,7 +55,7 @@ function trajectory(samples) {
   }
   const curve = new THREE.CatmullRomCurve3(points);
   const dashed = new THREE.Group();
-  const material = new THREE.MeshBasicMaterial({color: 0x2974ed});
+  const material = new THREE.MeshBasicMaterial({color: 0xe85f3a});
   const segments = Math.round(curve.getLength() / .041);
   for (let i = 0; i < segments; i++) {
     const from = curve.getPointAt(i / segments);

@@ -37,7 +37,9 @@ document.addEventListener('keydown', e => {
   }
 })
 function highlightSection() {
-  const active = sections.findLastIndex(s => s.getBoundingClientRect().top < innerHeight * .33 + 54)
+  $('#header').classList.toggle('scrolled', scrollY > 24)
+  const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2
+  const active = atEnd ? links.length - 1 : sections.findLastIndex(s => s.getBoundingClientRect().top <= innerHeight * .36)
   links.forEach((link,i) => {
     if (active === i) link.setAttribute('aria-current','location')
     else link.removeAttribute('aria-current')
@@ -48,28 +50,23 @@ addEventListener('resize',highlightSection)
 highlightSection()
 
 const gallery = $('#gallery')
+const sandbags = new Set(['red','eggplant','brown'])
 gallery.innerHTML = trials.map(([id,name],i) =>
   '<button class="clip" data-clip="' + i + '" aria-label="Play ' + name + '" aria-haspopup="dialog">' +
-    '<img alt="" src="' + mediaPath + id + '.webp" loading="' + (i<3?'eager':'lazy') + '" width="960" height="720">' +
+    '<img alt="" src="' + mediaPath + id + '.webp" loading="lazy" width="960" height="720">' +
+    '<video muted loop playsinline preload="none" aria-hidden="true" data-src="media/preview/' + id + '.mp4"></video>' +
     '<span class="clip-name">' + name + '</span><span class="video-btn">' + icon('play') + '</span></button>'
 ).join('')
-function shiftGallery(dir) {
-  const step = gallery.children[1].offsetLeft - gallery.children[0].offsetLeft
-  const page = Math.max(1,Math.round(gallery.clientWidth / step))
-  const start = Math.round(gallery.scrollLeft / step)
-  const last = trials.length - page
-  const target = dir > 0 ? (start >= last ? 0 : start + page) : (start <= 0 ? last : start - page)
-  gallery.scrollTo({left:target * step,behavior:reduced.matches?'instant':'smooth'})
-}
-$('#prev').onclick = () => shiftGallery(-1)
-$('#next').onclick = () => shiftGallery(1)
-$('#all').onclick = () => {
-  const expand = gallery.classList.toggle('expanded')
-  $('#all').setAttribute('aria-expanded', expand)
-  $('#all span').textContent = expand ? 'Show fewer' : 'View all 12'
-  $('.directions').hidden = expand
-  gallery.scrollLeft = 0
-}
+const filters = $$('#filters button')
+filters.forEach(filter => filter.onclick = () => {
+  setPressed(filters,filter)
+  const category = filter.dataset.filter
+  Array.from(gallery.children).forEach((clip,i) => {
+    const group = sandbags.has(trials[i][0]) ? 'sandbags' : 'rigid'
+    clip.hidden = category !== 'all' && category !== group
+  })
+  refreshPreviews()
+})
 
 for (const dialog of $$('dialog')) {
   $('.close',dialog).onclick = () => dialog.close()
@@ -109,38 +106,39 @@ function videoURL(path) {
   }
   return clips.get(path)
 }
-// On a pointer hover, preview the approach and closure in the same crop
-// as the poster. The full player always includes the basket.
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-  $$('.clip').forEach((clip,i) => {
-    let timer, preview
-    const clear = () => {
-      clearTimeout(timer)
-      preview?.pause()
-      preview?.remove()
-      preview = null
+// Load the short slow-motion crops only while the grid is in view.
+const previewButton = $('#pause-previews')
+const previews = $$('.clip video')
+const visible = new Set()
+let paused = reduced.matches || !!navigator.connection?.saveData
+function refreshPreviews() {
+  changeButton(previewButton, paused ? 'play' : 'pause', paused ? 'Play previews' : 'Pause previews')
+  for (const video of previews) {
+    if (paused || !visible.has(video) || video.parentElement.hidden || player.open || document.hidden) {
+      video.pause()
+    } else if (video.paused) {
+      if (!video.src) {
+        video.muted = true
+        video.onplaying = () => video.classList.add('ready')
+        video.src = video.dataset.src
+      }
+      video.play().catch(() => {})
     }
-    clip.addEventListener('pointerenter', () => {
-      if (reduced.matches) return
-      timer = setTimeout(async () => {
-        const url = await videoURL(mediaPath + trials[i][0] + '.mp4')
-        if (!clip.matches(':hover') || player.open || preview) return
-        const cut = preview = document.createElement('video')
-        cut.muted = cut.playsInline = true
-        cut.setAttribute('aria-hidden','true')
-        cut.src = url
-        cut.currentTime = .51
-        cut.playbackRate = .55
-        cut.onplaying = () => cut.classList.add('ready')
-        cut.ontimeupdate = () => { if (cut.currentTime >= 1.73) cut.pause() }
-        clip.append(cut)
-        cut.play().catch(() => cut.remove())
-      },220)
-    })
-    clip.addEventListener('pointerleave',clear)
-    clip.addEventListener('click',clear)
-  })
+  }
 }
+const previewObserver = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting) visible.add(e.target)
+    else visible.delete(e.target)
+  }
+  refreshPreviews()
+})
+previews.forEach(video => previewObserver.observe(video))
+previewButton.onclick = () => { paused = !paused; refreshPreviews() }
+document.addEventListener('visibilitychange', refreshPreviews)
+reduced.addEventListener('change', e => { paused = e.matches; refreshPreviews() })
+refreshPreviews()
+
 function showTime() {
   if (slider.disabled) return
   const t = camera.currentTime
@@ -183,11 +181,12 @@ async function cueClip(i) {
 }
 function openClip(i,all=false) {
   continuous = all
-  feed.dataset.view = 'external'
-  setPressed($$('#views button'),$('#views button'))
+  feed.dataset.view = all ? 'external' : 'both'
+  setPressed($$('#views button'),$('#views [data-view="'+feed.dataset.view+'"]'))
   rate = 1
   $('#rate').textContent = '1×'
   player.showModal()
+  refreshPreviews()
   player.scrollTop = 0
   cueClip(i)
 }
@@ -236,7 +235,7 @@ player.onkeydown = e => {
   if (e.key === 'ArrowLeft') cueClip(current-1)
   if (e.key === 'ArrowRight') cueClip(current+1)
 }
-player.onclose = () => { cueId++; pauseClip() }
+player.onclose = () => { cueId++; pauseClip(); refreshPreviews() }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && player.open) pauseClip()
 })
@@ -319,7 +318,11 @@ function results(group) {
     unseen:'In simulation, every policy touched more than 98% of the incoming objects. Removing intercept prediction reduced the catch rate by 17.03 percentage points on 10 held-out objects.',
     seen:'The policies trained on 40 objects spanning five shape families. Sparse ray tracing modeled occlusion in 25,000 parallel environments on a single GPU.'
   }
-  $('#findings').innerHTML = '<div class="score"><strong>'+score[0]+'</strong>Catch</div><div class="score"><strong>'+score[1]+'</strong>Catch + toss</div><p>'+intro[group]+'</p>'
+  const objects = {real:[12,'Objects tested'], unseen:[10,'Held-out objects'], seen:[40,'Training objects']}
+  const metrics = [objects[group], [score[0],real?'Catches':'Catch rate'], [score[1],real?'Successful tosses':'Catch and toss rate']]
+  $('#findings').innerHTML = '<div class="scores-overview">' +
+    metrics.map(([number,label]) => '<div class="score"><strong>'+number+'</strong>'+label+'</div>').join('') +
+    '</div><p class="lede">'+intro[group]+'</p>'
   $('#chart').innerHTML = '<div class="row" role="row"><span role="columnheader">'+(real?'Object':'Policy')+'</span><span role="columnheader">Catch</span><span role="columnheader">Catch + toss</span></div>' +
     rows.map(([label,c,t]) => '<div class="row" role="row"><div role="rowheader">'+label+'</div>'+bar(c,real)+bar(t,real)+'</div>').join('')
   $('#chart-caption').textContent = real
@@ -334,3 +337,25 @@ choices.forEach(button => button.onclick = () => {
   results(button.dataset.group)
 })
 results('real')
+
+const copy = $('#copy')
+let resetLabel
+copy.onclick = async () => {
+  const code = $('#bibtex')
+  const label = $('span',copy)
+  try {
+    await navigator.clipboard.writeText(code.textContent)
+    label.textContent = 'Copied'
+  } catch {
+    const selection = window.getSelection()
+    selection.selectAllChildren(code)
+    if (document.execCommand('copy')) {
+      selection.removeAllRanges()
+      label.textContent = 'Copied'
+    } else {
+      label.textContent = 'Text selected'
+    }
+  }
+  clearTimeout(resetLabel)
+  resetLabel = setTimeout(() => {label.textContent = 'Copy BibTeX'}, 2200)
+}

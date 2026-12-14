@@ -11,6 +11,7 @@
   let viewer, handle, speed = 0, frame = 47, playing = false, previousTime = 0
   function draw(next) {
     frame = Math.max(first,Math.min(next,last))
+    window.setCatchFrame?.(frame)
     if (viewer) viewer.setFrame(frame)
     else if (movie.readyState && !playing) movie.currentTime = (frame - first) / 20
     const time = ((frame-first)/fps).toFixed(2) + ' s'
@@ -75,7 +76,7 @@
   async function init() {
     if (location.protocol === 'file:' || !window.WebGL2RenderingContext) return fallback()
     try {
-      const {createViewer} = await import('./viewer/viewer.js')
+      const {createViewer} = await import('./viewer/viewer.js?v=2')
       if (!canvas.getContext('webgl2',{antialias:true,alpha:false})) return fallback()
       canvas.hidden = false
       viewer = await createViewer(canvas)
@@ -93,6 +94,7 @@
     observer.disconnect()
     init()
   },{rootMargin:'420px'})
+  draw(frame)
   observer.observe($('#replay'))
   new IntersectionObserver(([entry]) => { if (!entry.isIntersecting && playing) stop() }).observe($('#replay'))
   document.addEventListener('visibilitychange', () => {if (document.hidden && playing) stop()})

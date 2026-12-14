@@ -5,11 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MonoCatch: Learning to Intercept and Secure Thrown Objects at Close Range</title>
   <meta name="description" content="A robotic hand catches objects thrown at close range using one fixed RGB camera. Explore 12 real-world trials, an interactive simulation and the paper's results.">
-  <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="site.css">
-  <script src="app.js" defer></script>
-  <script src="replay.js" defer></script>
+  <meta name="theme-color" content="#f3f4f7">
+  <meta name="author" content="Xiyue Dong, Ke Zhang, Jie Tan, Lixin Xu, Jiaju Yin">
+  <meta name="citation_title" content="MonoCatch: Learning to Intercept and Secure Thrown Objects at Close Range">
+  <meta name="citation_author" content="Xiyue Dong">
+  <meta name="citation_author" content="Ke Zhang">
+  <meta name="citation_author" content="Jie Tan">
+  <meta name="citation_author" content="Lixin Xu">
+  <meta name="citation_author" content="Jiaju Yin">
+  <meta name="citation_pdf_url" content="https://richadoxy.github.io/monocatch/monocatch.pdf">
+  <link rel="canonical" href="https://richadoxy.github.io/monocatch/">
+  <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="mark.svg?v=2">
+  <link rel="stylesheet" href="site.css?v=2">
+  <script src="app.js?v=2" defer></script>
+  <script src="height.js?v=2" defer></script>
+  <script src="replay.js?v=2" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -19,7 +30,8 @@
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke-width="2.15"/></symbol>
     <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" stroke-width="2.15"/></symbol>
-    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
     <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.3 7"/></symbol>
@@ -28,17 +40,18 @@
   </svg>
   <a class="skip" href="#overview">Skip to content</a>
   <header id="header">
-    <div class="wrap nav-inner">
-      <a class="brand" href="#overview"><img width="38" height="38" alt="" src="mark.svg">MonoCatch</a>
+    <div class="nav-inner">
+      <a class="brand" href="#overview">Mono<span>Catch</span></a>
       <nav aria-label="Main" id="nav">
-        <a href="#overview" aria-current="location">Overview</a>
-        <a href="#demos">Demos</a>
+        <a href="#task">Overview</a>
         <a href="#method">Method</a>
-        <a href="#simulation">Simulation</a>
-        <a href="#results">Results</a>
+        <a href="#simulation">Explore</a>
+        <a href="#demos">Real world</a>
+        <a href="#results">Experiments</a>
+        <a href="#cite">Cite</a>
       </nav>
       <div class="nav-buttons">
-        <a class="btn paper" href="monocatch.pdf" target="_blank" rel="noopener" aria-label="Open the anonymous paper PDF in a new tab"><svg class="icon"><use href="#i-paper"/></svg>Paper PDF</a>
+        <a class="btn paper" href="monocatch.pdf" target="_blank" rel="noopener" aria-label="Open paper PDF in a new tab"><svg class="icon"><use href="#i-paper"/></svg>Paper PDF</a>
         <button class="hamburger round" aria-label="Open navigation" aria-expanded="false" aria-controls="nav"><svg class="icon"><use href="#i-menu"/></svg></button>
       </div>
     </div>
@@ -46,50 +59,52 @@
 
   <main>
     <section id="overview" class="hero" aria-labelledby="title">
-      <div class="wrap">
-        <div class="hero-copy">
-          <h1 id="title">Mono<span>Catch</span></h1>
-          <p>Learning to Intercept and Secure<br>Thrown Objects at Close Range</p>
-          <div class="actions">
-            <button id="watch" class="btn primary" aria-haspopup="dialog"><svg class="icon"><use href="#i-play"/></svg>Watch demo</button>
-            <button id="read" class="btn light" aria-haspopup="dialog"><svg class="icon"><use href="#i-book"/></svg>Abstract</button>
-          </div>
+      <div class="hero-copy">
+        <h1 id="title">Mono<span>Catch</span></h1>
+        <p class="subtitle">Learning to Intercept and Secure<br>Thrown Objects at Close Range</p>
+        <ul class="authors" aria-label="Authors">
+          <li>Xiyue Dong</li>
+          <li>Ke Zhang</li>
+          <li>Jie Tan</li>
+          <li>Lixin Xu</li>
+          <li>Jiaju Yin</li>
+        </ul>
+        <div class="actions">
+          <button id="read" class="btn" aria-haspopup="dialog"><svg class="icon"><use href="#i-book"/></svg>Abstract</button>
+          <button id="watch" class="btn" aria-haspopup="dialog"><svg class="icon"><use href="#i-play"/></svg>Watch demo</button>
         </div>
       </div>
-      <div class="hero-scene">
+      <a href="#task" class="round down" aria-label="Scroll to overview"><svg class="icon"><use href="#i-down"/></svg></a>
+    </section>
+
+    <section id="task" aria-labelledby="task-heading">
+      <div class="wrap">
+        <div class="task-copy">
+          <p class="eyebrow">Overview</p>
+          <h2 id="task-heading">One camera.<br><span>Twelve objects.</span></h2>
+          <p class="lede">A ball can bounce off a robot’s palm before the fingers close. MonoCatch uses a single RGB camera to predict where the object will land. The arm moves with the object as the hand closes around it.</p>
+          <p class="lede">To test the grasp, the robot swings its arm and tosses the object into a basket. Across 120 real throws, it made <strong>88&nbsp;catches</strong> and <strong>78&nbsp;successful basket tosses</strong>.</p>
+        </div>
+      </div>
+      <div class="task-scene">
         <svg class="trajectory" viewBox="0 0 1000 860" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id="line"><stop stop-color="#225cf4" stop-opacity="0"/><stop offset=".58" stop-color="#326efa"/></linearGradient>
+            <linearGradient id="line"><stop stop-color="#e85f3a" stop-opacity="0"/><stop offset=".58" stop-color="#e85f3a"/></linearGradient>
           </defs>
           <!-- Projection of the die center in the same camera as the Blender still. -->
           <path class="path" d="M-245 200.5Q-41 -22.2 187 192.4" stroke="url(#line)"/>
-          <path class="path" d="M187 192.4Q282 282 381 446" stroke="#326efa"/>
-          <g fill="#326efa"><circle opacity=".3" cx="-211" cy="166.5" r="5"/><circle opacity=".6" cx="-106" cy="100.8" r="6"/><circle cx="1.6" cy="89.6" r="7"/><circle cx="303" cy="327" r="6"/></g>
-          <circle cx="381" cy="446" r="17" stroke="#225cf4" stroke-width="2.5"/><circle cx="381" cy="446" r="7" fill="#225cf4"/>
+          <path class="path" d="M187 192.4Q282 282 381 446" stroke="#e85f3a"/>
+          <g fill="#e85f3a"><circle opacity=".3" cx="-211" cy="166.5" r="5"/><circle opacity=".6" cx="-106" cy="100.8" r="6"/><circle cx="1.6" cy="89.6" r="7"/><circle cx="303" cy="327" r="6"/></g>
+          <circle cx="381" cy="446" r="17" stroke="#e85f3a" stroke-width="2.5"/><circle cx="381" cy="446" r="7" fill="#e85f3a"/>
         </svg>
-        <img fetchpriority="high" src="media/intercept.webp" alt="A yellow die descends toward the open robotic hand, rendered from a MonoCatch simulation." width="1920" height="1651">
+        <img src="media/intercept.webp" alt="A yellow die descends toward the open robotic hand, rendered from a MonoCatch simulation." width="1920" height="1651">
       </div>
     </section>
 
-    <section id="demos" class="wrap chapter" aria-labelledby="demos-heading">
-      <div class="section-head">
-        <h2 id="demos-heading">Real-world demos</h2>
-        <div class="gallery-control">
-          <button id="all" aria-expanded="false" aria-controls="gallery"><svg class="icon"><use href="#i-grid"/></svg><span>View all 12</span></button>
-          <div class="directions">
-            <button id="prev" class="round" aria-label="Previous demos"><svg class="icon"><use href="#i-back"/></svg></button>
-            <button id="next" class="round" aria-label="Next demos"><svg class="icon"><use href="#i-next"/></svg></button>
-          </div>
-        </div>
-      </div>
-      <div id="gallery" role="group" aria-label="Successful catch and toss clips"></div>
-      <p class="gallery-note">Each clip shows one successful catch and toss. Open a clip to compare the external recording with the robot’s camera view.</p>
-      <noscript><video src="media/trials/duck.mp4" controls muted playsinline></video></noscript>
-    </section>
-
-    <section id="method" class="soft chapter" aria-labelledby="method-heading">
+    <section id="method" class="dark chapter" aria-labelledby="method-heading">
       <div class="wrap">
-        <h2 id="method-heading">How MonoCatch works</h2>
+        <p class="eyebrow">Method</p>
+        <h2 id="method-heading">Predict the flight.<br><span>Cushion the catch.</span></h2>
         <div class="method-layout">
           <div class="steps">
             <div class="step">
@@ -114,45 +129,66 @@
     </section>
 
     <section id="simulation" class="chapter" aria-labelledby="sim-heading">
-      <div class="wrap simulation-layout">
-        <div class="replay-copy">
-          <div class="eyebrow">Simulation</div>
-          <h2 id="sim-heading">Inside a catch</h2>
-          <p>Follow the die from free flight to a stable grasp. This replay uses the single-die policy from the paper’s method illustration.</p>
-          <div class="moments" aria-label="Jump to a moment in the replay">
-            <button data-frame="47" aria-pressed="true"><span>In flight</span><time>0.48 s</time></button>
-            <button data-frame="54" aria-pressed="false"><span>First contact</span><time>0.60 s</time></button>
-            <button data-frame="97" aria-pressed="false"><span>Stable grasp</span><time>1.32 s</time></button>
-          </div>
-        </div>
-        <div id="replay">
-          <div class="viewport">
-            <video id="sim-video" muted playsinline preload="none" poster="media/wide.webp" aria-label="Recorded simulation of a robotic arm catching a die"></video>
-            <canvas id="sim-canvas" hidden aria-label="Interactive 3D replay of a simulated catch"></canvas>
-            <div class="view-tools" hidden>
-              <button class="round" id="trail" aria-label="Show trajectory" title="Trajectory" aria-pressed="true"><svg class="icon"><use href="#i-trail"/></svg></button>
-              <button class="round" id="reset" aria-label="Reset camera" title="Reset camera"><svg class="icon"><use href="#i-rotate"/></svg></button>
+      <div class="wrap">
+        <p class="eyebrow">Explore</p>
+        <h2 id="sim-heading">From flight <span>to grasp.</span></h2>
+        <p class="lede">Follow one die in simulation. Drag across the height curve to see when the palm makes contact and how the fingers secure the die.</p>
+        <div class="simulation-layout">
+          <div id="replay">
+            <div class="viewport">
+              <video id="sim-video" muted playsinline preload="none" poster="media/wide.webp" aria-label="Recorded simulation of a robotic arm catching a die"></video>
+              <canvas id="sim-canvas" hidden aria-label="Interactive 3D replay of a simulated catch"></canvas>
+              <div class="view-tools" hidden>
+                <button class="round" id="trail" aria-label="Show trajectory" title="Trajectory" aria-pressed="true"><svg class="icon"><use href="#i-trail"/></svg></button>
+                <button class="round" id="reset" aria-label="Reset camera" title="Reset camera"><svg class="icon"><use href="#i-rotate"/></svg></button>
+              </div>
+              <span id="hint">Recorded simulation</span>
             </div>
-            <span id="hint">Recorded simulation</span>
+            <div class="player-bar">
+              <button class="round" id="sim-play" aria-label="Play simulation"><svg class="icon"><use href="#i-play"/></svg></button>
+              <input aria-label="Simulation time" type="range" id="sim-time" min="18" max="103" step="1" value="47">
+              <output id="sim-clock" for="sim-time">0.48 s</output>
+              <button id="sim-rate" title="Change playback speed" aria-label="Playback speed, one third">⅓×</button>
+            </div>
           </div>
-          <div class="player-bar">
-            <button class="round" id="sim-play" aria-label="Play simulation"><svg class="icon"><use href="#i-play"/></svg></button>
-            <input aria-label="Simulation time" type="range" id="sim-time" min="18" max="103" step="1" value="47">
-            <output id="sim-clock" for="sim-time">0.48 s</output>
-            <button id="sim-rate" title="Change playback speed" aria-label="Playback speed, one third">⅓×</button>
+          <div class="replay-copy">
+            <div id="height-plot"></div>
+            <div class="moments" aria-label="Jump to a moment in the replay">
+              <button data-frame="47" aria-pressed="true"><span>In flight</span><time>0.48 s</time></button>
+              <button data-frame="54" aria-pressed="false"><span>First contact</span><time>0.60 s</time></button>
+              <button data-frame="97" aria-pressed="false"><span>Stable grasp</span><time>1.32 s</time></button>
+            </div>
           </div>
         </div>
+        <p class="note">This replay uses the single-die policy from the paper’s method illustration. Height is measured at the center of the die relative to the simulation origin.</p>
+      </div>
+    </section>
+
+    <section id="demos" class="dark chapter" aria-labelledby="demos-heading">
+      <div class="wrap">
+        <p class="eyebrow">Real world</p>
+        <h2 id="demos-heading">Catch <span>and toss.</span></h2>
+        <p class="lede">Watch the hand close in slow motion. Open any clip to see a successful throw from start to finish, with the external and tracking views together.</p>
+        <div class="gallery-control">
+          <div class="switch" id="filters" role="group" aria-label="Object filter">
+            <button aria-pressed="true" data-filter="all">All 12</button>
+            <button aria-pressed="false" data-filter="sandbags">Sandbags</button>
+            <button aria-pressed="false" data-filter="rigid">Rigid objects</button>
+          </div>
+          <button id="pause-previews" class="round" aria-label="Pause previews"><svg class="icon"><use href="#i-pause"/></svg></button>
+        </div>
+        <div id="gallery" role="group" aria-label="Successful catch and toss clips"></div>
+        <noscript><video src="media/trials/duck.mp4" controls muted playsinline></video></noscript>
       </div>
     </section>
 
     <section id="results" class="wrap chapter" aria-labelledby="results-heading">
-      <div class="section-head">
-        <h2 id="results-heading">Experimental results</h2>
-        <div class="switch" id="results-switch" role="group" aria-label="Experiment">
-          <button aria-pressed="true" data-group="real">Real robot</button>
-          <button aria-pressed="false" data-group="unseen">Unseen objects</button>
-          <button aria-pressed="false" data-group="seen">Seen objects</button>
-        </div>
+      <p class="eyebrow">Experiments</p>
+      <h2 id="results-heading">Experimental <span>results.</span></h2>
+      <div class="switch" id="results-switch" role="group" aria-label="Experiment">
+        <button aria-pressed="true" data-group="real">Real robot</button>
+        <button aria-pressed="false" data-group="unseen">Unseen objects</button>
+        <button aria-pressed="false" data-group="seen">Seen objects</button>
       </div>
       <div id="findings" aria-live="polite"></div>
       <div id="chart" role="table" aria-label="Catch and toss results" aria-describedby="chart-caption"></div>
@@ -168,11 +204,27 @@
       </details>
       <p class="limit">Training covered throws from a limited area in front of the robot. Reliability from other directions remains untested.</p>
     </section>
+
+    <section id="cite" class="chapter" aria-labelledby="cite-heading">
+      <div class="wrap">
+        <p class="eyebrow">Cite</p>
+        <div class="cite-head">
+          <h2 id="cite-heading">BibTeX</h2>
+          <button id="copy" class="btn"><svg class="icon"><use href="#i-copy"/></svg><span aria-live="polite">Copy BibTeX</span></button>
+        </div>
+        <pre><code id="bibtex">@unpublished{dongMonoCatch,
+  title  = {{MonoCatch}: Learning to Intercept and Secure Thrown Objects at Close Range},
+  author = {Dong, Xiyue and Zhang, Ke and Tan, Jie and Xu, Lixin and Yin, Jiaju},
+  note   = {Manuscript},
+  url    = {https://richadoxy.github.io/monocatch/}
+}</code></pre>
+      </div>
+    </section>
   </main>
   <footer>
     <div class="wrap">
-      <a class="brand" href="#overview"><img width="34" height="34" alt="" src="mark.svg">MonoCatch</a>
-      <a class="footer-paper" href="monocatch.pdf" target="_blank" rel="noopener">Anonymous manuscript (PDF)</a>
+      <a class="brand" href="#overview">Mono<span>Catch</span></a>
+      <a class="footer-paper" href="monocatch.pdf" target="_blank" rel="noopener">Paper (PDF)</a>
       <small>Die model by <a href="https://sketchfab.com/3d-models/none-03c7f64e5fdd4786862b4828b9dbe9e8" target="_blank" rel="noopener">Glowbox 3D</a> (CC BY), rescaled and recolored.</small>
     </div>
   </footer>
@@ -188,7 +240,7 @@
       <p>The palm moves with the object to cushion impact. The hand uses the current arm action to time finger closure. A toss into a basket tests whether the grasp holds through the swing.</p>
       <p>To train at scale, we use sparse ray tracing to model occlusion without rendering full images, enabling 25,000 parallel environments on a single GPU. After training on 40 objects, MonoCatch achieves mean catch and catch-and-toss rates of 79.55% and 66.42% on ten unseen objects from the same five shape families. Removing intercept prediction reduces the catch rate to 62.52%. Hiding the arm action from the hand reduces it to 70.38%.</p>
       <p>We use real-to-sim system identification to calibrate joint dynamics, object–palm contact, and visual latency in simulation. Without further training, the real robot catches 88 of 120 throws across 12 objects and completes both tasks in 78 trials.</p>
-      <a href="monocatch.pdf" target="_blank" rel="noopener" class="btn primary"><svg class="icon"><use href="#i-paper"/></svg>Read the paper</a>
+      <a href="monocatch.pdf" target="_blank" rel="noopener" class="btn"><svg class="icon"><use href="#i-paper"/></svg>Read the paper</a>
     </article>
   </dialog>
 
