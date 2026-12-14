@@ -6,3 +6,11 @@ Modifications: uniformly scaled 70 mm to 58 mm, centered bounding box, yellow / 
 The viewer uses a reduced mesh and a gold-and-black material treatment.
 Three.js r179 (0.179.1), including OrbitControls and RoomEnvironment, is
 distributed under the MIT license in three/LICENSE.
+
+The additional meshes and preview images are derived from the MonoCatch
+CatchObjects50 simulation assets. The viewer preserves their local coordinates
+and uses quantized vertices and the original albedo textures. The five takes
+per object are selected successful Isaac Lab recordings for visualization.
+The yellow die uses the separate single-die policy. Its first take is the
+original Figure 2 sequence. These examples are separate from the evaluation
+used to report aggregate success rates.

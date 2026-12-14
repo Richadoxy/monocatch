@@ -1,10 +1,10 @@
-// The Isaac Lab observer recording is sampled at 60 Hz. All positions are metres,
-// with +Z up. Frame 18 is the first stored pose, and the die is the last body.
+// 60 Hz recordings in metres with +Z up. The last body carries the object.
+import { createObject, disposeObject } from './objects/objects.js';
 import * as THREE from './three/three.module.min.js';
 import { OrbitControls } from './three/OrbitControls.js';
 import { RoomEnvironment } from './three/RoomEnvironment.js';
 
-const FIRST = 18, LAST = 103, OBJECT = 29, BODIES = 30, STRIDE = 7;
+const OBJECT = 29, BODIES = 30, STRIDE = 7;
 const BACKGROUND = 0xeef3fa;
 const surface = [
   // color, metalness, roughness
@@ -13,15 +13,15 @@ const surface = [
   [0xffc321, .09, .32], [0x161722, .13, .43]
 ];
 
-async function loadReplay(bodies) {
+async function loadMeshes(bodies, die) {
   const response = await fetch(new URL('./replay.bin', import.meta.url));
   if (!response.ok) throw new Error('Failed to load the catch recording');
   const buffer = await response.arrayBuffer();
   const count = new DataView(buffer).getUint32(0, true);
-  const samples = new Float32Array(buffer, 4, (LAST - FIRST + 1) * BODIES * STRIDE);
+  // Skip the original 86-frame clip. All takes now use the same packed format.
   const materials = surface.map(([color, metalness, roughness]) =>
     new THREE.MeshStandardMaterial({ color, metalness, roughness }));
-  let cursor = 4 + samples.byteLength;
+  let cursor = 4 + 86 * BODIES * STRIDE * 4;
   // Little-endian mesh blocks store local XYZ in 10 µm units, signed normals
   // and triangle indices. Each material group is padded to a 4-byte boundary.
   for (let n = 0; n < count; n++) {
@@ -40,27 +40,43 @@ async function loadReplay(bodies) {
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     const mesh = new THREE.Mesh(geometry, materials[material]);
     mesh.castShadow = mesh.receiveShadow = true;
-    bodies[body].add(mesh);
+    (body === OBJECT ? die : bodies[body]).add(mesh);
   }
-  return samples;
 }
 
-// A dashed tube keeps the measured flight legible at oblique viewing angles.
-// End just before contact so the dashes stay clear of the fingers.
-function trajectory(samples) {
+// Draw the other four flights as slim, continuous curves behind the selected one.
+function trajectory({samples, contact}, active) {
   const points = [];
-  for (let frame = 21; frame <= 52; frame++) {
-    const index = ((frame - FIRST) * BODIES + OBJECT) * STRIDE;
+  for (let frame = 3; frame < contact; frame++) {
+    const index = (frame * BODIES + OBJECT) * STRIDE;
     points.push(new THREE.Vector3().fromArray(samples, index));
   }
   const curve = new THREE.CatmullRomCurve3(points);
+  if (!active) {
+    const tube = new THREE.TubeGeometry(curve, 64, .0025, 6, false);
+    // Preserve the projected coordinates, but never paint reference paths
+    // over the hand or object, especially when following a catch up close.
+    const material = new THREE.ShaderMaterial({
+      transparent:true, depthWrite:false,
+      vertexShader: `
+        void main() {
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          gl_Position.z = .99 * gl_Position.w;
+        }`,
+      fragmentShader: `
+        void main() {
+          gl_FragColor = vec4(.38, .53, .70, .53);
+        }`
+    });
+    return new THREE.Mesh(tube, material);
+  }
   const dashed = new THREE.Group();
   const material = new THREE.MeshBasicMaterial({color: 0xe85f3a});
   const segments = Math.round(curve.getLength() / .041);
   for (let i = 0; i < segments; i++) {
     const from = curve.getPointAt(i / segments);
     const to = curve.getPointAt((i + .54) / segments);
-    const dash = new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, .0028, 8, false);
+    const dash = new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, .0036, 8, false);
     dash.computeBoundingSphere();
     dashed.add(new THREE.Mesh(dash, material));
   }
@@ -95,7 +111,7 @@ function studio(scene, renderer) {
 
   // A faint grid at the base plane gives depth cues while orbiting.
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8),
-    new THREE.ShadowMaterial({color: 0x637da1, opacity: .19}));
+    new THREE.ShadowMaterial({color: 0x637da1, opacity: .19, depthWrite: false}));
   ground.position.z = .799;
   ground.receiveShadow = true;
   const grid = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShaderMaterial({
@@ -130,9 +146,25 @@ export async function createViewer(canvas) {
   scene.background = new THREE.Color(BACKGROUND);
   const bodies = Array.from({length: BODIES}, () => new THREE.Group());
   scene.add(...bodies);
-  const samples = await loadReplay(bodies);
-  const trail = trajectory(samples);
+  const die = new THREE.Group();
+  bodies[OBJECT].add(die);
+  await loadMeshes(bodies, die);
+  const trail = new THREE.Group();
+  const others = new THREE.Group();
+  trail.add(others);
   scene.add(trail);
+  let model, active, take, following = false;
+  function clearPath(path) {
+    if (!path) return;
+    path.removeFromParent();
+    const materials = new Set();
+    path.traverse(node => {
+      if (!node.isMesh) return;
+      node.geometry.dispose();
+      materials.add(node.material);
+    });
+    materials.forEach(material => material.dispose());
+  }
   const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
   if (!renderer.extensions.has('EXT_color_buffer_float') &&
       !renderer.extensions.has('EXT_color_buffer_half_float')) {
@@ -146,8 +178,8 @@ export async function createViewer(canvas) {
   const disposeStudio = studio(scene, renderer);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 20);
   camera.up.set(0,0,1);
-  const center = new THREE.Vector3(-.65, .32, 1.256);
-  camera.position.copy(center).add(new THREE.Vector3(-1.52, -3.21, 1.61));
+  const center = new THREE.Vector3(-.93, .38, 1.345);
+  camera.position.copy(center).add(new THREE.Vector3(-1.25, -3.21, 1.42));
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(center);
   controls.minZoom = .55;
@@ -158,7 +190,7 @@ export async function createViewer(canvas) {
   controls.saveState();
   let disposed = false;
   function draw() {
-    if (!disposed) renderer.render(scene, camera);
+    if (!disposed && take) renderer.render(scene, camera);
   }
   let cachedWidth, cachedHeight, cachedRatio;
   function resize() {
@@ -172,7 +204,7 @@ export async function createViewer(canvas) {
     cachedHeight = height;
     cachedRatio = ratio;
     const aspect = width / height;
-    const half = Math.max(1.18, 1.9 / aspect) * .5;
+    const half = Math.max(1.38, 2.36 / aspect) * .5;
     Object.assign(camera, {left:-half * aspect, right:half * aspect, top:half, bottom:-half});
     camera.updateProjectionMatrix();
     renderer.setDrawingBufferSize(width, height, ratio);
@@ -183,9 +215,10 @@ export async function createViewer(canvas) {
   const nextRot = new THREE.Quaternion();
   function applyPose(frame) {
     if (disposed || !Number.isFinite(frame)) return;
-    const index = THREE.MathUtils.clamp(frame, FIRST, LAST) - FIRST;
+    const {samples, frames} = take;
+    const index = THREE.MathUtils.clamp(frame, 0, frames - 1);
     const left = Math.floor(index);
-    const right = Math.min(left + 1, LAST - FIRST);
+    const right = Math.min(left + 1, frames - 1);
     const alpha = index - left;
     for (let i = 0; i < BODIES; i++) {
       const a = (left * BODIES + i) * STRIDE;
@@ -193,18 +226,60 @@ export async function createViewer(canvas) {
       bodies[i].position.fromArray(samples, a).lerp(nextPos.fromArray(samples, b), alpha);
       bodies[i].quaternion.fromArray(samples, a + 3).slerp(nextRot.fromArray(samples, b + 3), alpha);
     }
-    // Keep the flight line from covering the die in zoomed views.
-    for (const dash of trail.children) {
+    if (following) trackObject();
+    for (const dash of active.children) {
       dash.visible = dash.geometry.boundingSphere.center.distanceToSquared(bodies[OBJECT].position) > .0036;
     }
+  }
+  function trackObject() {
+    camera.position.sub(controls.target).add(bodies[OBJECT].position);
+    controls.target.copy(bodies[OBJECT].position);
+  }
+  function resetView() {
+    following = false;
+    controls.zoomToCursor = controls.enablePan = true;
+    controls.reset();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   controls.addEventListener('change', draw);
-  applyPose(46);
   resize();
 
   return {
+    async loadObject(id) {
+      return id === 'D00' ? null : createObject(THREE, id);
+    },
+    discard: disposeObject,
+    setObject(object) {
+      disposeObject(model);
+      model = object;
+      die.visible = !object;
+      if (model) bodies[OBJECT].add(model);
+    },
+    setTake(takes, index) {
+      clearPath(active);
+      [...others.children].forEach(clearPath);
+      take = takes[index];
+      active = trajectory(take, true);
+      trail.add(active);
+      for (const other of takes) {
+        if (other !== take) others.add(trajectory(other, false));
+      }
+    },
+    setCompare(visible) {
+      others.visible = visible;
+      draw();
+    },
+    setFollow(enabled) {
+      if (!enabled) return resetView();
+      following = true;
+      controls.zoomToCursor = controls.enablePan = false;
+      trackObject();
+      camera.zoom = 3.8;
+      camera.updateProjectionMatrix();
+      controls.update();
+      draw();
+    },
     setFrame(frame) {
       applyPose(frame);
       draw();
@@ -213,15 +288,14 @@ export async function createViewer(canvas) {
       trail.visible = Boolean(visible);
       draw();
     },
-    resetView() {
-      if (!disposed) controls.reset();
-    },
+    resetView,
     dispose() {
       if (disposed) return;
       disposed = true;
       observer.disconnect();
       controls.removeEventListener('change', draw);
       controls.dispose();
+      disposeObject(model);
       const resources = new Set();
       scene.traverse(node => {
         if (!node.isMesh) return;

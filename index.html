@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MonoCatch: Learning to Intercept and Secure Thrown Objects at Close Range</title>
-  <meta name="description" content="A robotic hand catches objects thrown at close range using one fixed RGB camera. Explore 12 real-world trials, an interactive simulation and the paper's results.">
+  <meta name="description" content="A robotic hand catches objects thrown at close range using one fixed RGB camera. Explore 12 real-world trials, 255 simulated catches and the paper's results.">
   <meta name="theme-color" content="#f3f4f7">
   <meta name="author" content="Xiyue Dong, Ke Zhang, Jie Tan, Lixin Xu, Jiaju Yin, Renjing Xu">
   <meta name="citation_title" content="MonoCatch: Learning to Intercept and Secure Thrown Objects at Close Range">
@@ -24,11 +24,11 @@
   <link rel="canonical" href="https://richadoxy.github.io/monocatch/">
   <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="mark.svg?v=2">
-  <link rel="stylesheet" href="site.css?v=5">
+  <link rel="stylesheet" href="site.css?v=6">
   <script src="app.js?v=5" defer></script>
   <script src="method.js?v=1" defer></script>
-  <script src="height.js?v=2" defer></script>
-  <script src="replay.js?v=2" defer></script>
+  <script src="height.js?v=3" defer></script>
+  <script src="replay.js?v=3" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -45,6 +45,9 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
     <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.3 7"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.6"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2q2.3 0 5-4m4-5q2.2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
     <symbol id="i-trail" viewBox="0 0 24 24"><circle cx="5" cy="16" r="2.2"/><circle cx="19" cy="16" r="2.2"/><path d="M5 10q7-11 14 0" stroke-dasharray="1 4"/></symbol>
   </svg>
   <a class="skip" href="#overview">Skip to content</a>
@@ -175,37 +178,54 @@
       <div class="wrap">
         <p class="eyebrow">Explore</p>
         <h2 id="sim-heading">From flight <span>to grasp.</span></h2>
-        <p class="lede">Follow one die in simulation. Drag across the height curve to see when the palm makes contact and how the fingers secure the die.</p>
+        <p class="lede" id="explore-lede">Pick an object to compare five throws, or shuffle through 255 catches. Drag along the height chart to see how the hand closes.</p>
+        <div class="throw-controls" hidden>
+          <div id="favorites" role="group" aria-label="Quick object selection"></div>
+          <button id="browse" aria-haspopup="dialog"><svg class="icon"><use href="#i-grid"/></svg>All 51 objects</button>
+          <button id="shuffle" class="btn"><svg class="icon"><use href="#i-shuffle"/></svg>Shuffle</button>
+        </div>
         <div class="simulation-layout">
-          <div id="replay">
+          <div id="replay" aria-busy="true">
             <div class="viewport">
               <video id="sim-video" muted playsinline preload="none" poster="media/wide.webp" aria-label="Recorded simulation of a robotic arm catching a die"></video>
               <canvas id="sim-canvas" hidden aria-label="Interactive 3D replay of a simulated catch"></canvas>
               <div class="view-tools" hidden>
-                <button class="round" id="trail" aria-label="Show trajectory" title="Trajectory" aria-pressed="true"><svg class="icon"><use href="#i-trail"/></svg></button>
+                <button class="round" id="trail" aria-label="Show flight paths" title="Show flight paths" aria-pressed="true"><svg class="icon"><use href="#i-trail"/></svg></button>
+                <button class="round" id="follow" aria-label="Follow object up close" title="Follow object up close" aria-pressed="false"><svg class="icon"><use href="#i-zoom"/></svg></button>
                 <button class="round" id="reset" aria-label="Reset camera" title="Reset camera"><svg class="icon"><use href="#i-rotate"/></svg></button>
               </div>
-              <span id="hint">Recorded simulation</span>
+              <span id="hint">Loading replay…</span>
+              <span id="sim-status" role="status"></span>
             </div>
             <div class="player-bar">
-              <button class="round" id="sim-play" aria-label="Play simulation"><svg class="icon"><use href="#i-play"/></svg></button>
-              <input aria-label="Simulation time" type="range" id="sim-time" min="18" max="103" step="1" value="47">
+              <button class="round" id="sim-play" aria-label="Play simulation" disabled><svg class="icon"><use href="#i-play"/></svg></button>
+              <input aria-label="Simulation time" type="range" id="sim-time" min="0" max="85" step="1" value="29" disabled>
               <output id="sim-clock" for="sim-time">0.48 s</output>
               <button id="sim-rate" title="Change playback speed" aria-label="Playback speed, one third">⅓×</button>
+              <button id="auto-shuffle" class="sim-toggle" title="Play a new random catch after each throw" aria-pressed="false" hidden>Auto-shuffle</button>
             </div>
           </div>
           <div class="replay-copy">
+            <div class="object-info" aria-live="polite" aria-atomic="true">
+              <img id="current-image" src="viewer/objects/D00.webp" width="72" height="72" alt="" loading="lazy">
+              <div><h3 id="current-name">Yellow die</h3><p id="current-spec">58 mm · 80.8 g · Single-die policy</p></div>
+            </div>
+            <div id="take-picker" hidden>
+              <div class="take-header"><strong>Throw</strong><button id="compare" class="sim-toggle" aria-pressed="true">Compare paths</button></div>
+              <div id="takes" role="group" aria-label="Select a throw"></div>
+            </div>
             <div id="height-plot"></div>
-            <div class="moments" aria-label="Jump to a moment in the replay">
-              <button data-frame="47" aria-pressed="true"><span>In flight</span><time>0.48 s</time></button>
-              <button data-frame="54" aria-pressed="false"><span>First contact</span><time>0.60 s</time></button>
-              <button data-frame="97" aria-pressed="false"><span>Stable grasp</span><time>1.32 s</time></button>
+            <div class="moments" role="group" aria-label="Jump to a moment in the replay">
+              <button data-frame="29" aria-pressed="true"><span>In flight</span><time>0.48 s</time></button>
+              <button data-frame="36" aria-pressed="false"><span>First contact</span><time>0.60 s</time></button>
+              <button data-frame="79" aria-pressed="false"><span>Stable grasp</span><time>1.32 s</time></button>
             </div>
           </div>
         </div>
-        <p class="note">This replay uses the single-die policy from the paper’s method illustration. Height is measured at the center of the die relative to the simulation origin.</p>
+        <p class="note" id="sim-note">Selected successful catches recorded in Isaac Lab at 60 Hz. The multi-object policy handles 40 training objects and 10 unseen objects. The yellow die uses the separate policy shown in Figure 2.</p>
       </div>
     </section>
+
 
     <section id="demos" class="dark chapter" aria-labelledby="demos-heading">
       <div class="wrap">
@@ -273,6 +293,24 @@
       <small>Die model by <a href="https://sketchfab.com/3d-models/none-03c7f64e5fdd4786862b4828b9dbe9e8" target="_blank" rel="noopener">Glowbox 3D</a> (CC BY), rescaled and recolored.</small>
     </div>
   </footer>
+
+  <dialog id="object-picker" aria-labelledby="picker-heading">
+    <div class="dialog-head">
+      <h2 id="picker-heading">Choose an object</h2>
+      <button class="round close" aria-label="Close object library"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="switch" id="families" role="group" aria-label="Filter objects">
+      <button data-family="all" aria-pressed="true">All 51</button>
+      <button data-family="A" aria-pressed="false">Animals</button>
+      <button data-family="S" aria-pressed="false">Balls</button>
+      <button data-family="C" aria-pressed="false">Cubes</button>
+      <button data-family="R" aria-pressed="false">Rods</button>
+      <button data-family="P" aria-pressed="false">Plates</button>
+      <button data-family="unseen" aria-pressed="false">Unseen</button>
+    </div>
+    <div id="object-library" role="group" aria-label="Objects"></div>
+  </dialog>
+
 
   <dialog id="method-text" aria-labelledby="transcript-heading">
     <div class="dialog-head">
