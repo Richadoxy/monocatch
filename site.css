@@ -77,7 +77,10 @@ nav a[aria-current],nav a:hover{color:var(--ink);text-decoration:underline;text-
 #film-heading{font-weight:570;font-size:21px}
 #film-dialog a{font-size:14px;color:var(--bright);margin-left:auto}
 #film-dialog a:hover{text-decoration:underline}
+.film-stage{position:relative}
 #film-dialog video{aspect-ratio:16/9;height:auto}
+#film-status{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);max-width:94%;width:max-content;padding:9px 16px;background:#06080de6;color:white;border-radius:14px;font-size:14px;pointer-events:none}
+#film-status:empty{display:none}
 #film-dialog .round{background:#ffffff16;color:white}
 #film-dialog .round:hover{background:#ffffff30}
 h1 span{margin-left:.012em}
@@ -372,6 +375,9 @@ article p{font-size:1.09rem;line-height:1.55;color:var(--ink);margin-bottom:1em}
   .down{bottom:19px}
 }
 @media(max-width:375px){
+  #film-dialog .dialog-head{padding:9px 10px 9px 15px;gap:8px}
+  #film-heading{font-size:18px}
+  #film-dialog a{font-size:12px}
   .switch button{padding:9px 8px}
   .film-links{gap:8px;font-size:12px}
   .btn{padding-inline:15px}

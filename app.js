@@ -127,16 +127,31 @@ $('#read').onclick = () => {
 const filmDialog = $('#film-dialog')
 const projectFilm = $('#project-film')
 const filmVideo = $('#film-video')
+const filmStatus = $('#film-status')
+filmVideo.onwaiting = () => {
+  if (filmDialog.open) filmStatus.textContent = 'Loading film…'
+}
+filmVideo.onplaying = filmVideo.oncanplay = filmVideo.onpause = () => {
+  filmStatus.textContent = ''
+}
+filmVideo.onerror = () => {
+  if (filmDialog.open) filmStatus.textContent = 'Playback failed. Try the download link above.'
+}
 projectFilm.addEventListener('click', event => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !filmDialog.showModal) return
   event.preventDefault()
   filmDialog.showModal()
+  filmStatus.textContent = 'Loading film…'
+  filmVideo.poster = 'media/monocatch.webp'
   filmVideo.src = projectFilm.href
-  filmVideo.play().catch(() => {})
+  filmVideo.play().catch(err => {
+    if (err.name === 'NotAllowedError') filmStatus.textContent = ''
+  })
 })
 filmDialog.onclose = () => {
   filmVideo.pause()
   releaseStream(filmVideo)
+  filmStatus.textContent = ''
 }
 
 // The two camera cuts are matched in time. The external stream sets the clock.
