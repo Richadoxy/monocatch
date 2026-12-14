@@ -13,10 +13,7 @@ const surface = [
   [0xffc321, .09, .32], [0x161722, .13, .43]
 ];
 
-async function loadMeshes(bodies, die) {
-  const response = await fetch(new URL('./replay.bin', import.meta.url));
-  if (!response.ok) throw new Error('Failed to load the catch recording');
-  const buffer = await response.arrayBuffer();
+function loadMeshes(bodies, die, buffer) {
   const count = new DataView(buffer).getUint32(0, true);
   // Skip the original 86-frame clip. All takes now use the same packed format.
   const materials = surface.map(([color, metalness, roughness]) =>
@@ -141,14 +138,14 @@ function studio(scene, renderer) {
   };
 }
 
-export async function createViewer(canvas) {
+export function createViewer(canvas, buffer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BACKGROUND);
   const bodies = Array.from({length: BODIES}, () => new THREE.Group());
   scene.add(...bodies);
   const die = new THREE.Group();
   bodies[OBJECT].add(die);
-  await loadMeshes(bodies, die);
+  loadMeshes(bodies, die, buffer);
   const trail = new THREE.Group();
   const others = new THREE.Group();
   trail.add(others);

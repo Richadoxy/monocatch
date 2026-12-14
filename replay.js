@@ -85,8 +85,8 @@
 
   // Per object, the five arrays contain XYZ in 0.1 mm units and normalized XYZW
   // for each of the 29 robot links plus the object. Only fetch the active set.
-  async function loadTakes(obj) {
-    const result = await fetch('viewer/runs/' + obj.id + '.bin')
+  async function loadTakes(obj, initial) {
+    const result = initial ?? await fetch('viewer/runs/' + obj.id + '.bin')
     if (!result.ok) throw new Error('Recording unavailable')
     const data = new Int16Array(await result.arrayBuffer())
     const stride = 30 * 7
@@ -201,7 +201,7 @@
     const number = random(obj.takes.map((_,i)=>i).filter(i=>i!==index))
     choose(obj.id,number,!reduced.matches || enabled(auto))
   }
-  async function choose(id, number, play = !reduced.matches, initialFrame) {
+  async function choose(id, number, play = !reduced.matches, initialFrame, initial) {
     stop()
     const token = ++request
     const obj = catalog.find(row=>row.id === id)
@@ -212,13 +212,14 @@
       player.setAttribute('aria-busy',true)
       status.textContent = 'Loading ' + obj.name + '…'
       // Settle both requests so a late mesh can be freed even if its poses failed.
-      const [poses,mesh] = await Promise.allSettled([loadTakes(obj),owner.loadObject(id)])
+      const [poses,mesh] = await Promise.allSettled([loadTakes(obj,initial),owner.loadObject(id)])
       if (token !== request || poses.status === 'rejected' || mesh.status === 'rejected') {
         owner.discard?.(mesh.value)
         if (token !== request) return
         if (!current) throw new Error('Initial recording unavailable')
         player.setAttribute('aria-busy',false)
         status.textContent = 'Could not load this throw. Please try again.'
+        enable3D()
         return
       }
       status.textContent = ''
@@ -227,6 +228,7 @@
       showObject(obj)
     }
     showTake(number ?? (id === 'D00' ? 0 : Math.floor(Math.random() * takes.length)),play,initialFrame)
+    enable3D()
   }
 
   // The original 20 fps MP4 also works when opening index.html via file://.
@@ -252,46 +254,108 @@
     movie.load()
     showTake(0,false)
   }
-  async function activate(flat, id = 'A01', number = 3, position) {
-    if (flat) {
-      const fresh = canvas.cloneNode(false)
-      fresh.removeAttribute('style')
-      canvas.replaceWith(fresh)
-      canvas = fresh
-      canvas.classList.add('flat')
-    }
-    const {createViewer} = await import(flat ? './viewer/flat.js' : './viewer/viewer.js?v=3')
-    canvas.hidden = false
-    viewer = await createViewer(canvas)
+  // Make the selector and plot usable as soon as the first poses arrive.
+  // A separate canvas lets the 3D renderer take over without restarting a throw.
+  let pending3D, switching = false, flatModule
+  function useProjection() {
+    viewer?.dispose()
+    const fresh = document.createElement('canvas')
+    fresh.id = 'sim-canvas'
+    fresh.className = 'flat'
+    canvas.replaceWith(fresh)
+    canvas = fresh
+    viewer = flatModule.createViewer(canvas)
     viewer.setCompare(enabled(compare))
     viewer.setTrail(enabled($('#trail')))
-    await choose(id,number,false,position)
-    $('#follow').hidden = $('#reset').hidden = flat
-    hint.textContent = flat ? '2D projection' : 'Drag to rotate · Scroll or pinch to zoom'
-    movie.hidden = true
-    for (const el of [$('.view-tools'),$('.throw-controls'),$('#take-picker'),auto]) el.hidden = false
-    if (!flat) canvas.addEventListener('webglcontextlost', () => {
-      stop()
-      request++
-      const id = current.id
-      for (const el of [$('.view-tools'),$('.throw-controls'),$('#take-picker'),auto]) el.hidden = true
-      current = null
+    $('#follow').hidden = $('#reset').hidden = true
+    $('#follow').setAttribute('aria-pressed',false)
+    hint.textContent = '2D projection'
+  }
+  async function restoreProjection() {
+    stop()
+    const token = ++request
+    useProjection()
+    const image = await viewer.loadObject(current.id)
+    if (token !== request) return
+    viewer.setObject(image)
+    status.textContent = ''
+    showTake(index,false,frame)
+  }
+  async function enable3D() {
+    if (!pending3D || switching || !current || player.getAttribute('aria-busy') === 'true') return
+    const {scene,stage} = pending3D
+    const obj = current
+    switching = true
+    try {
+      const mesh = await scene.loadObject(obj.id)
+      // Keep the most recent selection if it changed during the mesh download.
+      if (obj !== current || player.getAttribute('aria-busy') === 'true') {
+        scene.discard(mesh)
+        return
+      }
+      scene.setObject(mesh)
+      scene.setTake(takes,index)
+      scene.setCompare(enabled(compare))
+      scene.setTrail(enabled($('#trail')))
+      scene.setFrame(frame)
+      stage.setAttribute('aria-label',canvas.getAttribute('aria-label'))
+      stage.addEventListener('webglcontextlost',()=>restoreProjection().catch(movieOnly),{once:true})
       viewer.dispose()
-      activate(true,id,index,frame).catch(movieOnly)
-    },{once:true})
+      canvas.replaceWith(stage)
+      viewer = scene
+      canvas = stage
+      canvas.id = 'sim-canvas'
+      canvas.style.visibility = ''
+      $('#follow').hidden = $('#reset').hidden = false
+      hint.textContent = 'Drag to rotate · Scroll or pinch to zoom'
+      pending3D = null
+    } catch {
+      scene.dispose()
+      stage.remove()
+      pending3D = null
+      hint.textContent = '2D projection'
+    } finally {
+      switching = false
+      if (pending3D) enable3D()
+    }
+  }
+  async function prepare3D(stage) {
+    try {
+      const [module,buffer] = await Promise.all([
+        import('./viewer/viewer.js?v=4'),
+        fetch('viewer/replay.bin').then(r => {
+          if (!r.ok) throw new Error('Robot mesh unavailable')
+          return r.arrayBuffer()
+        })
+      ])
+      stage.style.visibility = 'hidden'
+      canvas.before(stage)
+      pending3D = {stage, scene:module.createViewer(stage,buffer)}
+      enable3D()
+    } catch {
+      stage.remove()
+      hint.textContent = '2D projection'
+    }
   }
   async function init() {
     if (location.protocol === 'file:') return movieOnly()
     try {
-      const response = await fetch('viewer/catalog.json')
-      if (!response.ok) throw new Error('Object library unavailable')
-      catalog = await response.json()
+      const [module,libraryResponse,poses] = await Promise.all([
+        import('./viewer/flat.js'), fetch('viewer/catalog.json'), fetch('viewer/runs/A01.bin')
+      ])
+      if (!libraryResponse.ok) throw new Error('Object library unavailable')
+      catalog = await libraryResponse.json()
       setupPicker()
-      if (window.WebGL2RenderingContext && canvas.getContext('webgl2',{antialias:true,alpha:false})) {
-        try { return await activate(false) }
-        catch { viewer?.dispose(); current = null }
+      flatModule = module
+      useProjection()
+      await choose('A01',3,false,undefined,poses)
+      movie.hidden = true
+      for (const el of [$('.view-tools'),$('.throw-controls'),$('#take-picker'),auto]) el.hidden = false
+      const stage = document.createElement('canvas')
+      if (window.WebGL2RenderingContext && stage.getContext('webgl2',{antialias:true,alpha:false})) {
+        hint.textContent = '2D preview · Loading 3D…'
+        prepare3D(stage)
       }
-      await activate(true)
     } catch { movieOnly() }
   }
   const observer = new IntersectionObserver(([entry]) => {
