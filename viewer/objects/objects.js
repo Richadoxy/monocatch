@@ -1,10 +1,7 @@
 // CatchObjects50 visual meshes, in the same Z-up metre coordinates as the original OBJ files.
 // MCO1 header, packed position/normal/UV tuples, linear RGB bytes, then triangle indices.
-export async function createObject(THREE, id) {
-  if (!/^[ACPRS](?:0[1-9]|10)$/.test(id)) throw new Error('Unknown object ' + id);
-  const response = await fetch(new URL(id + '.bin', import.meta.url));
-  if (!response.ok) throw new Error('Could not load ' + id);
-  const data = await response.arrayBuffer();
+import * as THREE from '../three/three.module.min.js';
+export function createObject({id, data, image}) {
   const view = new DataView(data);
   if (data.byteLength < 22 || view.getUint32(0) !== 0x4d434f31) throw new Error('Invalid mesh ' + id);
   const count = view.getUint16(4, true);
@@ -28,8 +25,8 @@ export async function createObject(THREE, id) {
     uvs[2*i+1] = packed[8*i+7] / 16384;
   }
 
-  const mapURL = new URL('textures/' + surface + '_albedo.png', import.meta.url);
-  const map = await new THREE.TextureLoader().loadAsync(mapURL.href);
+  const map = new THREE.Texture(image);
+  map.needsUpdate = true;
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const geometry = new THREE.BufferGeometry();

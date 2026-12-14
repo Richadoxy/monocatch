@@ -99,7 +99,7 @@ export function createViewer(canvas) {
   return {
     async loadObject(id) {
       const icon = new Image()
-      icon.src = new URL('./objects/'+id+'.webp',import.meta.url)
+      icon.src = 'viewer/objects/'+id+'.webp'
       await icon.decode()
       return icon
     },

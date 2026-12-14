@@ -5,7 +5,8 @@
   --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace
 }
 *{box-sizing:border-box}
-html{font-family:"Inter Tight",Arial,sans-serif;color:var(--ink);scroll-behavior:smooth;-webkit-text-size-adjust:100%;font-synthesis:none}
+html{font-family:"Inter Tight",Arial,sans-serif;color:var(--ink);-webkit-text-size-adjust:100%;font-synthesis:none}
+html.smooth{scroll-behavior:smooth}
 body,h1,h2,h3,figure,p{margin:0}
 body{font-size:1rem;background:#fff;-webkit-font-smoothing:antialiased}
 body:has(dialog[open]){overflow:hidden}
@@ -16,6 +17,7 @@ a,button,input{-webkit-tap-highlight-color:transparent;touch-action:manipulation
 a,button{transition:background .2s,color .2s,box-shadow .2s,border-color .2s,transform .2s}
 button:disabled{opacity:.4;cursor:default}
 img,video,canvas{display:block;max-width:100%}
+img[data-src]:not([src]){visibility:hidden}
 video{background:#050608;width:100%}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid #80adff;outline-offset:4px}
@@ -347,7 +349,7 @@ article p{font-size:1.09rem;line-height:1.55;color:#374456;margin-bottom:1em}
   .down{bottom:18px}
 }
 @media(prefers-reduced-motion:reduce){
- html{scroll-behavior:auto}
+ html.smooth{scroll-behavior:auto}
  *,*::before,*::after{animation:none!important;transition:none!important}
 }
 /* Object library and recorded throws */

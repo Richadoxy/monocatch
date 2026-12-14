@@ -136,9 +136,20 @@
       start()
     }
   }
+  let dwell
+  function checkPlayback() {
+    clearTimeout(dwell)
+    if (!visible) return autoPlayback()
+    if (!scrolling && (!started || resume)) {
+      dwell = setTimeout(() => {
+        if (!scrolling && (!started || resume)) autoPlayback()
+      },240)
+    }
+  }
+  onRest.add(checkPlayback)
   new IntersectionObserver(([entry]) => {
     visible = entry.intersectionRatio >= .35
-    autoPlayback()
+    checkPlayback()
   }, {threshold:[0,.35]}).observe(video)
   document.addEventListener('visibilitychange', autoPlayback)
   reduced.addEventListener('change', () => { if (reduced.matches) pause() })

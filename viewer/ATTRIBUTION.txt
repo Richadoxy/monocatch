@@ -14,3 +14,8 @@ per object are selected successful Isaac Lab recordings for visualization.
 The yellow die uses the separate single-die policy. Its first take is the
 original Figure 2 sequence. These examples are separate from the evaluation
 used to report aggregate success rates.
+
+The initial 3D view uses a simplified version of the robot and die geometry,
+with the original material boundaries and surface normals. Zooming in loads
+the detailed meshes. The packed recordings decode losslessly to the same
+60 Hz positions and rotations used by the standard binary files.

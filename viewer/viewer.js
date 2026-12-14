@@ -13,12 +13,13 @@ const surface = [
   [0xffc321, .09, .32], [0x161722, .13, .43]
 ];
 
-function loadMeshes(bodies, die, buffer) {
+function loadMeshes(bodies, die, buffer, existing) {
   const count = new DataView(buffer).getUint32(0, true);
-  // Skip the original 86-frame clip. All takes now use the same packed format.
-  const materials = surface.map(([color, metalness, roughness]) =>
+  const meshes = existing || [];
+  if (existing && meshes.length !== count) throw new Error('Inconsistent robot meshes');
+  const materials = !existing && surface.map(([color, metalness, roughness]) =>
     new THREE.MeshStandardMaterial({ color, metalness, roughness }));
-  let cursor = 4 + 86 * BODIES * STRIDE * 4;
+  let cursor = 4;
   // Little-endian mesh blocks store local XYZ in 10 µm units, signed normals
   // and triangle indices. Each material group is padded to a 4-byte boundary.
   for (let n = 0; n < count; n++) {
@@ -35,10 +36,17 @@ function loadMeshes(bodies, die, buffer) {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    const mesh = new THREE.Mesh(geometry, materials[material]);
-    mesh.castShadow = mesh.receiveShadow = true;
-    (body === OBJECT ? die : bodies[body]).add(mesh);
+    if (existing) {
+      meshes[n].geometry.dispose();
+      meshes[n].geometry = geometry;
+    } else {
+      const mesh = new THREE.Mesh(geometry, materials[material]);
+      mesh.castShadow = mesh.receiveShadow = true;
+      (body === OBJECT ? die : bodies[body]).add(mesh);
+      meshes.push(mesh);
+    }
   }
+  return meshes;
 }
 
 // Draw the other four flights as slim, continuous curves behind the selected one.
@@ -138,14 +146,14 @@ function studio(scene, renderer) {
   };
 }
 
-export function createViewer(canvas, buffer) {
+export function createViewer(canvas, buffer, loadAsset, loadDetails) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BACKGROUND);
   const bodies = Array.from({length: BODIES}, () => new THREE.Group());
   scene.add(...bodies);
   const die = new THREE.Group();
   bodies[OBJECT].add(die);
-  loadMeshes(bodies, die, buffer);
+  const meshes = loadMeshes(bodies, die, buffer);
   const trail = new THREE.Group();
   const others = new THREE.Group();
   trail.add(others);
@@ -187,7 +195,18 @@ export function createViewer(canvas, buffer) {
   controls.saveState();
   let disposed = false;
   function draw() {
-    if (!disposed && take) renderer.render(scene, camera);
+    if (disposed || !take) return;
+    renderer.render(scene, camera);
+    // At the overview scale use the light mesh. Refine it on the first close-up.
+    if (loadDetails && camera.zoom > 1.5) {
+      const upgrade = loadDetails;
+      loadDetails = null;
+      upgrade().then(data => {
+        if (disposed) return;
+        loadMeshes(bodies, die, data, meshes);
+        draw();
+      }).catch(() => { /* The overview mesh remains usable offline. */ });
+    }
   }
   let cachedWidth, cachedHeight, cachedRatio;
   function resize() {
@@ -244,7 +263,7 @@ export function createViewer(canvas, buffer) {
 
   return {
     async loadObject(id) {
-      return id === 'D00' ? null : createObject(THREE, id);
+      return id === 'D00' ? null : createObject(await loadAsset(id));
     },
     discard: disposeObject,
     setObject(object) {

@@ -26,6 +26,10 @@ function openMenu(on) {
   menu.setAttribute('aria-expanded', on)
   changeButton(menu, on ? 'close' : 'menu', on ? 'Close navigation' : 'Open navigation')
 }
+// Deep links should open at their destination without scrolling through the film.
+document.addEventListener('click', e => {
+  if (e.target.closest('a[href^="#"]')) document.documentElement.classList.add('smooth')
+}, {capture:true})
 menu.onclick = () => openMenu(!nav.classList.contains('open'))
 document.addEventListener('click', e => {
   if (!menu.contains(e.target) && nav.classList.contains('open')) openMenu(false)
@@ -53,10 +57,44 @@ const gallery = $('#gallery')
 const sandbags = new Set(['red','eggplant','brown'])
 gallery.innerHTML = trials.map(([id,name],i) =>
   '<button class="clip" data-clip="' + i + '" aria-label="Play ' + name + '" aria-haspopup="dialog">' +
-    '<img alt="" src="' + mediaPath + id + '.webp" loading="lazy" width="960" height="720">' +
+    '<img alt="" data-src="' + mediaPath + id + '.webp" decoding="async" width="960" height="720">' +
     '<video muted loop playsinline preload="none" aria-hidden="true" data-src="media/preview/' + id + '.mp4"></video>' +
     '<span class="clip-name">' + name + '</span><span class="video-btn">' + icon('play') + '</span></button>'
 ).join('')
+// Wait until scrolling stops before fetching off-screen posters or auto-playing.
+// A direct link to Explore can otherwise start a download for every section above it.
+let scrollEnd
+let scrolling = false
+const onRest = new Set()
+addEventListener('scroll', () => {
+  scrolling = true
+  clearTimeout(scrollEnd)
+  scrollEnd = setTimeout(() => {
+    scrolling = false
+    onRest.forEach(fn => fn())
+  },160)
+},{passive:true})
+
+const nearby = new Set()
+function revealMedia() {
+  if (scrolling) return
+  for (const element of nearby) {
+    if (element.dataset.poster) element.poster = element.dataset.poster
+    else element.src = element.dataset.src
+    mediaObserver.unobserve(element)
+  }
+  nearby.clear()
+}
+const mediaObserver = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting) nearby.add(e.target)
+    else nearby.delete(e.target)
+  }
+  requestAnimationFrame(revealMedia)
+},{rootMargin:'60px'})
+onRest.add(revealMedia)
+$$('img[data-src],video[data-poster]').forEach(el => mediaObserver.observe(el))
+
 const filters = $$('#filters button')
 filters.forEach(filter => filter.onclick = () => {
   setPressed(filters,filter)
@@ -116,7 +154,7 @@ function refreshPreviews() {
   for (const video of previews) {
     if (paused || !visible.has(video) || video.parentElement.hidden || player.open || document.hidden) {
       video.pause()
-    } else if (video.paused) {
+    } else if (video.paused && !scrolling) {
       if (!video.src) {
         video.muted = true
         video.onplaying = () => video.classList.add('ready')
@@ -134,6 +172,7 @@ const previewObserver = new IntersectionObserver(entries => {
   refreshPreviews()
 })
 previews.forEach(video => previewObserver.observe(video))
+onRest.add(refreshPreviews)
 previewButton.onclick = () => { paused = !paused; refreshPreviews() }
 document.addEventListener('visibilitychange', refreshPreviews)
 reduced.addEventListener('change', e => { paused = e.matches; refreshPreviews() })
