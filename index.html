@@ -24,15 +24,17 @@
   <link rel="canonical" href="https://richadoxy.github.io/monocatch/">
   <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="mark.svg?v=2">
-  <link rel="stylesheet" href="site.css?v=4">
-  <script src="app.js?v=3" defer></script>
+  <link rel="stylesheet" href="site.css?v=5">
+  <script src="app.js?v=5" defer></script>
+  <script src="method.js?v=1" defer></script>
   <script src="height.js?v=2" defer></script>
   <script src="replay.js?v=2" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-paper" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6"/></symbol>
-    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2.5-6.5-2.5-10-1v14c3.5-1.5 7-1.5 10 1 3-2.5 6.5-2.5 10-1V5c-3.5-1.5-7-1.5-10 1zm0 0v14"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4a1.5 1.5 0 0 1 2.3-1.25l12.2 8a1.5 1.5 0 0 1 0 2.5l-12.2 8A1.5 1.5 0 0 1 6 20z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke-width="2.15"/></symbol>
@@ -88,8 +90,8 @@
           </p>
         </div>
         <div class="actions">
-          <button id="read" class="btn" aria-haspopup="dialog"><svg class="icon"><use href="#i-book"/></svg>Abstract</button>
-          <button id="watch" class="btn" aria-haspopup="dialog"><svg class="icon"><use href="#i-play"/></svg>Watch demo</button>
+          <button class="btn" disabled>arXiv <span>(coming soon)</span></button>
+          <button class="btn" disabled>Code <span>(coming soon)</span></button>
         </div>
       </div>
       <a href="#task" class="round down" aria-label="Scroll to overview"><svg class="icon"><use href="#i-down"/></svg></a>
@@ -122,29 +124,52 @@
     <section id="method" class="dark chapter" aria-labelledby="method-heading">
       <div class="wrap">
         <p class="eyebrow">Method</p>
-        <h2 id="method-heading">Predict the flight.<br><span>Cushion the catch.</span></h2>
+        <h2 id="method-heading">How Mono<span>Catch</span> works</h2>
         <div class="method-layout">
-          <div class="steps">
-            <div class="step">
-              <h3><button aria-expanded="true" aria-controls="predict">Predict the intercept<svg class="icon"><use href="#i-plus"/></svg></button></h3>
-              <p id="predict">A fixed RGB camera tracks the object. A learned depth estimate and a gravity-based fit predict where and when it will meet the hand. In simulation, the first prediction arrives a median of 67 ms after release.</p>
-            </div>
-            <div class="step">
-              <h3><button aria-expanded="false" aria-controls="close">Cushion the impact<svg class="icon"><use href="#i-plus"/></svg></button></h3>
-              <p id="close" hidden>The palm moves with the incoming object to reduce rebound. At each control step, the hand policy reads the arm’s chosen action before commanding its 21 finger joints. This helps the fingers close in time.</p>
-            </div>
-            <div class="step">
-              <h3><button aria-expanded="false" aria-controls="toss">Test the grasp<svg class="icon"><use href="#i-plus"/></svg></button></h3>
-              <p id="toss" hidden>The same two policies swing the arm and release the object. A catch counts if the hand holds on until the swing begins. To complete the task, the object must also land in the basket and stay there.</p>
-            </div>
-          </div>
           <figure class="method-screen">
-            <video id="method-video" muted controls playsinline loop preload="none" poster="media/tracker.webp" aria-label="Robot camera tracking the die"></video>
-            <figcaption id="method-caption">Monocular tracking · Robot camera</figcaption>
+            <div id="method-player">
+              <video id="method-video" muted playsinline controls preload="none" poster="media/method.webp"
+                     src="media/method.mp4" aria-label="How MonoCatch works, a 40-second silent film with English captions"></video>
+              <div class="player-bar" hidden>
+                <button id="method-play" aria-label="Play method video"><svg class="icon"><use href="#i-play"/></svg></button>
+                <input id="method-time" aria-label="Method video position" type="range" min="0" max="40" step="0.1" value="0">
+                <output id="method-clock" for="method-time">0:00 / 0:40</output>
+                <button id="method-full" aria-label="Enter fullscreen"><svg class="icon"><use href="#i-full"/></svg></button>
+              </div>
+              <span id="method-status" role="status"></span>
+            </div>
+            <figcaption class="film-links">
+              <button id="transcript" aria-haspopup="dialog">Transcript</button>
+              <a href="monocatch.pdf#page=3" target="_blank" rel="noopener">Figure 2 (PDF)</a>
+              <a href="media/method.mp4" download="MonoCatch-Method.mp4">Download MP4</a>
+            </figcaption>
           </figure>
+          <div class="chapters" role="group" aria-label="Video chapters">
+            <button data-start="0" aria-controls="method-video" aria-current="step">
+              <time datetime="PT0S">0:00</time>
+              <strong>Predict the intercept</strong>
+              <span>A depth estimate and gravity turn a short 2D track into a 3D flight path.</span>
+            </button>
+            <button data-start="10" aria-controls="method-video">
+              <time datetime="PT10S">0:10</time>
+              <strong>Coordinate arm and hand</strong>
+              <span>The palm yields on impact. The hand uses the arm’s action to time its grip.</span>
+            </button>
+            <button data-start="20" aria-controls="method-video">
+              <time datetime="PT20S">0:20</time>
+              <strong>Train in simulation</strong>
+              <span>Two policies learn together through multi-agent reinforcement learning in a calibrated simulator.</span>
+            </button>
+            <button data-start="30" aria-controls="method-video">
+              <time datetime="PT30S">0:30</time>
+              <strong>Test the grasp</strong>
+              <span>The real robot must hold the die through the start of the swing and toss it into the basket.</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
+
 
     <section id="simulation" class="chapter" aria-labelledby="sim-heading">
       <div class="wrap">
@@ -242,10 +267,32 @@
   <footer>
     <div class="wrap">
       <a class="brand" href="#overview">Mono<span>Catch</span></a>
+      <button id="read" aria-haspopup="dialog">Abstract</button>
       <a class="footer-paper" href="monocatch.pdf" target="_blank" rel="noopener">Paper (PDF)</a>
+      <button id="watch" aria-haspopup="dialog">Play all demos</button>
       <small>Die model by <a href="https://sketchfab.com/3d-models/none-03c7f64e5fdd4786862b4828b9dbe9e8" target="_blank" rel="noopener">Glowbox 3D</a> (CC BY), rescaled and recolored.</small>
     </div>
   </footer>
+
+  <dialog id="method-text" aria-labelledby="transcript-heading">
+    <div class="dialog-head">
+      <h2 id="transcript-heading">How MonoCatch works</h2>
+      <button class="round close" aria-label="Close transcript"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <article>
+      <h3>0:00 · Predict the intercept</h3>
+      <p>One fixed RGB camera tracks the die’s position and apparent size. A learned depth estimate helps fit a 3D flight path under gravity. Both policies receive the predicted catch point, arrival time and uncertainty.</p>
+      <p>In the simulated example from Figure 2, the solid curve traces the die’s flight so far. The dashed curve extends the prediction to a point the die will reach in about 160 milliseconds.</p>
+      <h3>0:10 · Coordinate arm and hand</h3>
+      <p>At each control step, the arm chooses an action first. The hand uses that action to set targets for 21 finger joints. The palm moves with the die to soften the impact as the fingers close.</p>
+      <h3>0:20 · Train in simulation</h3>
+      <p>Sparse rays model what the camera can see. We train both policies in 25,000 parallel simulations on one GPU. We calibrate the simulator using measured joint motion, contact properties and camera delay.</p>
+      <p>The simulation samples a grid of 32 × 32 rays for each object. The chart from Figure 5 shows how calibration reduced the root-mean-square error in palm position from 31.94 mm to 5.62 mm on a held-out arm motion.</p>
+      <h3>0:30 · Test the grasp</h3>
+      <p>We deploy both policies on the real robot without further training. The toss tests the grasp. The die must land in the basket and stay there.</p>
+    </article>
+  </dialog>
+
 
   <dialog id="abstract" aria-labelledby="abstract-heading">
     <div class="dialog-head">

@@ -288,46 +288,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && player.open) pauseClip()
 })
 
-const methodVideo = $('#method-video')
-const steps = $$('.step button')
-const methodClips = [
-  ['trials/die-track','tracker','Monocular tracking · Robot camera',.5],
-  ['catch','catch','Single-die simulation · Wide view and close-up',1],
-  ['trials/duck','trials/duck','Catch and toss · External camera',.5]
-]
-let inView = false, methodLoaded = false
-async function setStep(i) {
-  methodLoaded = true
-  steps.forEach((button,j) => {
-    button.setAttribute('aria-expanded',i===j)
-    document.getElementById(button.getAttribute('aria-controls')).hidden = i!==j
-  })
-  const [video,poster,label,speed] = methodClips[i]
-  methodVideo.poster = 'media/'+poster+'.webp'
-  methodVideo.pause()
-  methodVideo.removeAttribute('src')
-  methodVideo.load()
-  $('#method-caption').textContent = label + ' · ' + (speed===1?'⅓':'½') + ' speed'
-  methodVideo.setAttribute('aria-label', label)
-  const url = await videoURL('media/'+video+'.mp4')
-  if (steps[i].getAttribute('aria-expanded') !== 'true') return
-  methodVideo.src = url
-  methodVideo.defaultPlaybackRate = speed
-  methodVideo.playbackRate = speed
-  if (inView && !reduced.matches) methodVideo.play().catch(()=>{})
-}
-steps.forEach((button,index) => button.onclick = () => {
-  if (button.getAttribute('aria-expanded') === 'true') {
-    button.setAttribute('aria-expanded','false')
-    document.getElementById(button.getAttribute('aria-controls')).hidden = true
-  } else setStep(index)
-})
-new IntersectionObserver(([entry]) => {
-  inView = entry.isIntersecting
-  if (inView && !methodLoaded) return setStep(0)
-  if (inView && !reduced.matches && !player.open) methodVideo.play().catch(()=>{})
-  else methodVideo.pause()
-},{threshold:.25}).observe(methodVideo)
 $('#failures').ontoggle = e => {
   if (!e.target.open) $$('#failures video').forEach(video => video.pause())
 }
