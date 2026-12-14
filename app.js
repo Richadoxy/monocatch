@@ -17,6 +17,10 @@ const trials = [
   ['gray', 'Gray cylinder', 7, 5], ['brown', 'Brown sandbag', 8, 8], ['nut', 'Nut and bolt', 7, 6]
 ]
 const mediaPath = 'media/trials/'
+const newTakes = new Set(['duck', 'green', 'red', 'pink', 'gray'])
+function takeURL(id, extension, base = mediaPath) {
+  return base + id + extension + (newTakes.has(id) ? '?v=3' : '')
+}
 const nav = $('#nav')
 const menu = $('.hamburger')
 const links = $$('nav a')
@@ -57,8 +61,8 @@ const gallery = $('#gallery')
 const sandbags = new Set(['red','eggplant','brown'])
 gallery.innerHTML = trials.map(([id,name],i) =>
   '<button class="clip" data-clip="' + i + '" aria-label="Play ' + name + '" aria-haspopup="dialog">' +
-    '<img alt="" data-src="' + mediaPath + id + '.webp" decoding="async" width="960" height="720">' +
-    '<video muted loop playsinline preload="none" aria-hidden="true" data-src="media/preview/' + id + '.mp4"></video>' +
+    '<img alt="" data-src="' + takeURL(id, '.webp') + '" decoding="async" width="960" height="720">' +
+    '<video muted loop playsinline preload="none" aria-hidden="true" data-src="' + takeURL(id, '.mp4', 'media/preview/') + '"></video>' +
     '<span class="clip-name">' + name + '</span><span class="video-btn">' + icon('play') + '</span></button>'
 ).join('')
 // Wait until scrolling stops before fetching off-screen posters or auto-playing.
@@ -117,6 +121,22 @@ for (const dialog of $$('dialog')) {
 $('#read').onclick = () => {
   $('#abstract').showModal()
   $('#abstract').scrollTop = 0
+}
+
+// Defer loading the full project film until a viewer asks to see it.
+const filmDialog = $('#film-dialog')
+const projectFilm = $('#project-film')
+const filmVideo = $('#film-video')
+projectFilm.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !filmDialog.showModal) return
+  event.preventDefault()
+  filmDialog.showModal()
+  filmVideo.src = projectFilm.href
+  filmVideo.play().catch(() => {})
+})
+filmDialog.onclose = () => {
+  filmVideo.pause()
+  releaseStream(filmVideo)
 }
 
 // The two camera cuts are matched in time. The external stream sets the clock.
@@ -218,7 +238,7 @@ function updatePlayback() {
 function selectView() {
   if (feed.dataset.view === 'external') tracking.pause()
   else if (!tracking.dataset.path) {
-    loadStream(tracking, mediaPath + trials[current][0] + '-track.mp4')
+    loadStream(tracking, takeURL(trials[current][0], '-track.mp4'))
   } else if (tracking.readyState && Math.abs(tracking.currentTime - camera.currentTime) > .035) {
     tracking.currentTime = camera.currentTime
   }
@@ -253,12 +273,12 @@ function cueClip(i) {
   $('#clip-name').textContent = name
   $('#clip-result').textContent = '10 throws · ' + caught + ' catches · ' + tossed + ' successful tosses'
   $('#position').textContent = (current+1) + ' / ' + trials.length
-  camera.poster = mediaPath + id + '.webp'
+  camera.poster = takeURL(id, '.webp')
   slider.disabled = true
   slider.value = 0
   $('#elapsed').value = '0.00 s'
   streams.forEach(releaseStream)
-  loadStream(camera, mediaPath + id + '.mp4')
+  loadStream(camera, takeURL(id, '.mp4'))
   selectView()
   playClip()
 }
