@@ -17,9 +17,10 @@ const trials = [
   ['gray', 'Gray cylinder', 7, 5], ['brown', 'Brown sandbag', 8, 8], ['nut', 'Nut and bolt', 7, 6]
 ]
 const mediaPath = 'media/trials/'
-const newTakes = new Set(['duck', 'green', 'red', 'pink', 'gray'])
+const takeVersions = {duck: 3, green: 3, red: 3, pink: 3, gray: 4}
 function takeURL(id, extension, base = mediaPath) {
-  return base + id + extension + (newTakes.has(id) ? '?v=3' : '')
+  const version = takeVersions[id]
+  return base + id + extension + (version ? `?v=${version}` : '')
 }
 const nav = $('#nav')
 const menu = $('.hamburger')
