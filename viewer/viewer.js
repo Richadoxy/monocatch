@@ -5,7 +5,7 @@ import { OrbitControls } from './three/OrbitControls.js';
 import { RoomEnvironment } from './three/RoomEnvironment.js';
 
 const OBJECT = 29, BODIES = 30, STRIDE = 7;
-const BACKGROUND = 0xF5E9E5;
+const BACKGROUND = 0xE3F1EB;
 const surface = [
   // color, metalness, roughness
   [0xd8e2f1, .27, .3], [0xd3e0ed, .59, .28], [0x223047, .09, .53],
@@ -70,13 +70,13 @@ function trajectory({samples, contact}, active) {
         }`,
       fragmentShader: `
         void main() {
-          gl_FragColor = vec4(0.5686, 0.4000, 0.5137, .55);
+          gl_FragColor = vec4(0.3294, 0.5608, 0.5020, .55);
         }`
     });
     return new THREE.Mesh(tube, material);
   }
   const dashed = new THREE.Group();
-  const material = new THREE.MeshBasicMaterial({color: 0xCC2356});
+  const material = new THREE.MeshBasicMaterial({color: 0x007963});
   const segments = Math.round(curve.getLength() / .041);
   for (let i = 0; i < segments; i++) {
     const from = curve.getPointAt(i / segments);
@@ -135,7 +135,7 @@ function studio(scene, renderer) {
         float line = 1. - smoothstep(.12, .9, min(delta.x, delta.y));
         float fade = 1. - smoothstep(.4, 1.9, length(coord + vec2(.56, -.28)));
         float shadow = exp(-dot(coord, coord) * 68.);
-        gl_FragColor = vec4(0.6353, 0.5176, 0.5882, line * fade * .14 + shadow * .22);
+        gl_FragColor = vec4(0.4039, 0.5529, 0.5098, line * fade * .14 + shadow * .22);
       }`
   }));
   grid.position.z = .7995;
