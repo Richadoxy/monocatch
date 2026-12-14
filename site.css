@@ -195,6 +195,8 @@ article p{font-size:1.09rem;line-height:1.55;color:#374456;margin-bottom:1em}
 #clip-result{margin-top:8px;color:#515c6c;font-weight:480}
 #views{margin:0 auto 16px}
 #feeds{position:relative;background:#030407;display:flex;justify-content:center;align-items:center;cursor:pointer}
+#playback-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:16px;padding:10px 17px;color:white;font-size:14px;font-weight:500;text-align:center;background:#111521de;pointer-events:none}
+#playback-status:empty{display:none}
 #feeds video{object-fit:contain;min-width:0;height:clamp(180px,50svh,540px);background:transparent}
 #feeds[data-view="external"] #tracking,#feeds[data-view="tracking"] #external{display:none}
 #feeds[data-view="both"] #external{width:43%}

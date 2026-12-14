@@ -89,12 +89,12 @@ const tracking = $('#tracking')
 const slider = $('#seek')
 const streams = [camera,tracking]
 let current = 0, continuous = false, rate = 1, wantsPlay = false
-let cueId = 0
-// Each cut is under 1 MB. Blob URLs also allow frame seeking on static
-// hosts that respond to a range request with the entire MP4.
+const statusText = $('#playback-status')
+// GitHub Pages serves byte ranges. For simple local servers without range
+// support a blob URL preserves frame seeking.
 const clips = new Map()
 function videoURL(path) {
-  if (location.protocol === 'file:') return Promise.resolve(path)
+  if (location.protocol === 'file:' || location.hostname.endsWith('.github.io')) return Promise.resolve(path)
   if (!clips.has(path)) {
     clips.set(path, fetch(path).then(response => {
       if (!response.ok) throw new Error('Unable to load ' + path)
@@ -139,12 +139,63 @@ document.addEventListener('visibilitychange', refreshPreviews)
 reduced.addEventListener('change', e => { paused = e.matches; refreshPreviews() })
 refreshPreviews()
 
+// Let the browser stream byte ranges. Only request the second video if it is shown.
+function releaseStream(video) {
+  delete video.dataset.path
+  video.removeAttribute('src')
+  video.load()
+}
+async function loadStream(video, path) {
+  video.preload = 'auto'
+  video.dataset.path = path
+  const src = await videoURL(path)
+  if (player.open && video.dataset.path === path) video.src = src
+}
+function activeStreams() {
+  return feed.dataset.view === 'external' ? [camera] : streams
+}
+function updatePlayback() {
+  if (!player.open) return
+  const active = activeStreams()
+  if (active.some(v => v.error)) {
+    pauseClip()
+    statusText.textContent = 'Video unavailable. Tap to retry.'
+    return
+  }
+  if (active.some(v => v.readyState < 3 && !v.ended)) {
+    if (wantsPlay && active.length > 1) streams.forEach(v => v.pause())
+    statusText.textContent = 'Loading video…'
+    return
+  }
+  statusText.textContent = ''
+  if (!wantsPlay) return
+  active.forEach(v => {
+    v.playbackRate = rate
+    if (v.paused) v.play().catch(err => {
+      if (err.name !== 'AbortError') pauseClip()
+    })
+  })
+}
+function selectView() {
+  if (feed.dataset.view === 'external') tracking.pause()
+  else if (!tracking.dataset.path) {
+    loadStream(tracking, mediaPath + trials[current][0] + '-track.mp4')
+  } else if (tracking.readyState && Math.abs(tracking.currentTime - camera.currentTime) > .035) {
+    tracking.currentTime = camera.currentTime
+  }
+  updatePlayback()
+}
+tracking.onloadedmetadata = () => { tracking.currentTime = camera.currentTime }
+streams.forEach(video => {
+  video.oncanplay = video.onwaiting = video.onerror = video.onseeked = updatePlayback
+})
 function showTime() {
   if (slider.disabled) return
   const t = camera.currentTime
   slider.value = t
   $('#elapsed').value = t.toFixed(2) + ' s'
-  if (Math.abs(tracking.currentTime - t) > .09 && tracking.readyState >= 2 && !tracking.seeking) tracking.currentTime = t
+  if (feed.dataset.view !== 'external' && Math.abs(tracking.currentTime - t) > .09 &&
+      tracking.readyState >= 2 && !tracking.seeking) tracking.currentTime = t
 }
 function pauseClip() {
   wantsPlay = false
@@ -153,30 +204,23 @@ function pauseClip() {
 }
 function playClip() {
   wantsPlay = true
-  streams.forEach(v => {
-    v.playbackRate = rate
-    v.play().catch(err => { if (err.name !== 'AbortError') pauseClip() })
-  })
   changeButton($('#play-pause'),'pause','Pause')
+  updatePlayback()
 }
-async function cueClip(i) {
+function cueClip(i) {
   pauseClip()
-  const cue = ++cueId
   current = (i + trials.length) % trials.length
   const [id,name,caught,tossed] = trials[current]
   $('#clip-name').textContent = name
   $('#clip-result').textContent = '10 throws · ' + caught + ' catches · ' + tossed + ' successful tosses'
   $('#position').textContent = (current+1) + ' / ' + trials.length
   camera.poster = mediaPath + id + '.webp'
-  feed.classList.add('loading')
   slider.disabled = true
-  $('#play-pause').disabled = true
   slider.value = 0
   $('#elapsed').value = '0.00 s'
-  const urls = await Promise.all([videoURL(mediaPath + id + '.mp4'),videoURL(mediaPath + id + '-track.mp4')])
-  if (cue !== cueId || !player.open) return
-  streams.forEach((v,index) => v.src = urls[index])
-  $('#play-pause').disabled = false
+  streams.forEach(releaseStream)
+  loadStream(camera, mediaPath + id + '.mp4')
+  selectView()
   playClip()
 }
 function openClip(i,all=false) {
@@ -200,24 +244,25 @@ $('#clip-next').onclick = () => cueClip(current+1)
 camera.onloadedmetadata = () => {
   slider.max = camera.duration
   slider.disabled = false
-  feed.classList.remove('loading')
+  updatePlayback()
 }
 camera.ontimeupdate = showTime
 camera.onended = () => {
   if (!player.open || !wantsPlay) return
   if (continuous) cueClip(current+1)
   else {
-    streams.forEach(v => v.currentTime = 0)
+    activeStreams().forEach(v => v.currentTime = 0)
     playClip()
   }
 }
 slider.oninput = () => {
   const pos = Number(slider.value)
-  streams.forEach(v => v.currentTime = pos)
+  activeStreams().forEach(v => v.currentTime = pos)
   $('#elapsed').value = pos.toFixed(2) + ' s'
 }
 $('#play-pause').onclick = feed.onclick = () => {
-  if (!$('#play-pause').disabled) wantsPlay ? pauseClip() : playClip()
+  if (activeStreams().some(v => v.error)) cueClip(current)
+  else wantsPlay ? pauseClip() : playClip()
 }
 $('#rate').onclick = () => {
   rate = rate === 1 ? .5 : rate === .5 ? .25 : 1
@@ -227,15 +272,18 @@ $('#rate').onclick = () => {
 $$('#views button').forEach(button => button.onclick = () => {
   feed.dataset.view = button.dataset.view
   setPressed($$('#views button'),button)
-  if (tracking.readyState && Math.abs(tracking.currentTime - camera.currentTime) > .035) tracking.currentTime = camera.currentTime
-  if (wantsPlay) playClip()
+  selectView()
 })
 player.onkeydown = e => {
   if (e.target === slider) return
   if (e.key === 'ArrowLeft') cueClip(current-1)
   if (e.key === 'ArrowRight') cueClip(current+1)
 }
-player.onclose = () => { cueId++; pauseClip(); refreshPreviews() }
+player.onclose = () => {
+  pauseClip()
+  streams.forEach(releaseStream)
+  refreshPreviews()
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && player.open) pauseClip()
 })
