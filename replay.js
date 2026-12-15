@@ -38,9 +38,12 @@
     slider.setAttribute('aria-valuetext',time)
     setPressed(moments,moments[frame < take.contact ? 0 : frame < take.stable ? 1 : 2])
   }
+  let afterThrow
   function stop() {
     cancelAnimationFrame(handle)
     playing = false
+    afterThrow?.()
+    afterThrow = null
     movie.pause()
     changeButton(button,'play','Play simulation')
   }
@@ -486,6 +489,12 @@
     if (navigator.connection?.saveData && canvas.dataset.quality==='interactive') return
     try {
       const [module,buffer] = await Promise.all([import('./viewer/scene.min.js'),originalRobot()])
+      // Shader compilation and environment lighting can stall the main thread.
+      // Let the first frames paint and never compile over an active 3D throw.
+      if (canvas.dataset.quality==='interactive') {
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        if (playing) await new Promise(resolve=>{ afterThrow = resolve })
+      }
       const details = packed ? ()=>fetch('viewer/meshes.pack').then(decodeReplay) : null
       await mount(module.createViewer,buffer,'studio',details)
     } catch { /* Keep the working projection or interactive mesh. */ }
