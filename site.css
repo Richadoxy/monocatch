@@ -1,4 +1,4 @@
-@font-face{font-family:"Inter Tight";src:url(fonts/inter-tight.woff2) format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter Tight";src:url(fonts/inter-tight-site.woff2) format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
 :root{
   --ink:#1d2030;--muted:#5a6074;--line:rgba(15,17,25,.09);
   --pale:#f3f4f7;--card:#fff;--tile:#e7eaf0;--night:#06080d;

@@ -21,6 +21,12 @@
   let canvas = $('#sim-canvas'), viewer, catalog, current, takes, take, index, frame = 0
   let request = 0, speed = 0, playing = false, handle, previousTime, canPlay = false
 
+  const milestones = new Set()
+  function ready(step) {
+    if (milestones.has(step)) return
+    milestones.add(step)
+    requestAnimationFrame(()=>performance.mark('explore-'+step))
+  }
   function draw(next) {
     frame = Math.max(0,Math.min(next,take.frames - 1))
     plot.setFrame(frame)
@@ -231,6 +237,7 @@
     player.setAttribute('aria-busy',false)
     slider.disabled = button.disabled = false
     draw(initialFrame ?? (play ? 0 : inFlight))
+    ready('playable')
     if (play) start()
   }
   // During continuous playback, prepare just one next throw. A paused or
@@ -373,6 +380,7 @@
       canvas.style.visibility = ''
       $('#follow').hidden = $('#reset').hidden = false
       hint.textContent = 'Drag to rotate · Scroll or pinch to zoom'
+      ready(stage.dataset.quality)
       pending3D = null
       done()
     } catch {
@@ -391,7 +399,7 @@
   function warmup() {
     if (!packed || !window.WebGL2RenderingContext || location.protocol==='file:') return
     if (!startup) {
-      startup = fetch('viewer/lite/start.pack',{priority:'high'}).then(async response=>{
+      startup = fetch('viewer/lite/start.pack',{priority:location.hash==='#simulation'?'high':'auto'}).then(async response=>{
         if (!response.ok) throw new Error('Preview unavailable')
         const buffer = await response.arrayBuffer()
         const split = new DataView(buffer).getUint32(0,true)
@@ -493,10 +501,10 @@
   const link = $('nav a[href="#simulation"]')
   // A navigation click starts work before the smooth scroll reaches the viewer.
   for (const name of ['pointerenter','focus','pointerdown']) link.addEventListener(name,warmup,{once:true})
-  if (location.hash==='#simulation') warmup()
-  else if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) {
-    // Start the 48 KB overview after the landing page, during reading time.
-    addEventListener('load',()=>setTimeout(warmup,650),{once:true})
+  if (location.hash==='#simulation' || (!location.hash &&
+      !navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType))) {
+    // Warm only the small overview, never the studio scene or a video.
+    warmup()
   }
 
   let nearReplay = false, started = false
