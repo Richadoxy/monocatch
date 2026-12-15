@@ -143,7 +143,7 @@ projectFilm.addEventListener('click', event => {
   event.preventDefault()
   filmDialog.showModal()
   filmStatus.textContent = 'Loading film…'
-  filmVideo.poster = 'media/monocatch.webp'
+  filmVideo.poster = 'media/monocatch.webp?v=5'
   filmVideo.src = projectFilm.href
   filmVideo.play().catch(err => {
     if (err.name === 'NotAllowedError') filmStatus.textContent = ''

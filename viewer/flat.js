@@ -1,6 +1,11 @@
 // Orthographic fallback. All coordinates use metres in the local Z-up frame.
 const project = (x,y,z) => [.916*x-.4*y, -.16*x-.366*y-.917*z, -.367*x-.84*y+.4*z]
 const mix = (a,b,t) => a.map((v,i) => v+(b[i]-v)*t)
+// Lightweight projected finishes during startup or when WebGL is unavailable.
+const enamel = ['#a3adb9','#f9fbfc','#c4cbd4']
+const aluminium = ['#6d7682','#cbd1d7','#fafbfc','#abb4be','#78828f']
+const graphite = ['#3a434e','#84909c','#404957']
+const silicone = ['#646d78','#929aa5','#525b66']
 const fingers = [[8,13,18,23],[9,14,19,24,28],[10,15,20,25],[11,16,21,26],[12,17,22,27]]
 function point(take, i, body = 29) {
   const p = take.samples, j = 210*i+body*7
@@ -66,29 +71,28 @@ export function createViewer(canvas) {
     const items = [], wrist = pts[7], palm = mix(wrist,pts[8],.78)
     shadow(pts[0],.26,.098,.28)
     for (let i=2;i<=7;i++) shadow([pts[i][0],pts[0][1]-.08*i/7],.24,.09,.055)
-    function link(p,q,width,colors=['#9eafc7','#f9fbff','#c3d2e8']) {
+    function link(p,q,width,colors=enamel) {
       items.push({z:(p[2]+q[2])/2, paint() {
         const x=(p[0]+q[0])/2, y=(p[1]+q[1])/2
         const angle = Math.atan2(q[1]-p[1],q[0]-p[0])
         let dx = -Math.sin(angle)*width/2, dy = Math.cos(angle)*width/2
         if (dx+dy<0) {dx=-dx;dy=-dy}
         const g = ctx.createLinearGradient(x-dx,y-dy,x+dx,y+dy)
-        colors.forEach((c,i) => g.addColorStop(i/2,c))
-        stroke([p,q],'#687f9d',width+1.7*px)
+        colors.forEach((c,i) => g.addColorStop(i/(colors.length-1),c))
+        stroke([p,q],'#737e89',width+1.7*px)
         stroke([p,q],g,width)
       }})
     }
-    const navy = ['#23344b','#566983','#162638']
     for (let i=0; i<7; i++) link(pts[i],pts[i+1],.118-i*.006)
     for (const i of [2,4,6]) link(pts[i],pts[i],.107-i*.005)
-    link(wrist,palm,.078,navy)
-    link(mix(wrist,palm,.7),palm,.089,['#1257b6','#4e98f4','#164b9d'])
+    link(wrist,palm,.078,aluminium)
+    link(mix(wrist,palm,.7),palm,.089,graphite)
     link(palm,pts[8],.073)
     for (const chain of fingers) {
-      link(palm,pts[chain[0]],.028)
-      chain.slice(1).forEach((id,i)=>link(pts[chain[i]],pts[id],i===0?.021:.016))
+      link(palm,pts[chain[0]],.028,aluminium)
+      chain.slice(1).forEach((id,i)=>link(pts[chain[i]],pts[id],i===0?.021:.016,aluminium))
       const tip = pts[chain.at(-1)]
-      link(tip,mix(pts[chain.at(-2)],tip,1.42),.018,navy)
+      link(tip,mix(pts[chain.at(-2)],tip,1.42),.018,silicone)
     }
     const [x,y,z] = pts[29], s = Math.max(.091, 17*px)
     if (image) items.push({z,paint:()=>ctx.drawImage(image,x-s/2,y-s/2,s,s)})

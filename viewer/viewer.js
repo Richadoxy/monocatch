@@ -6,12 +6,59 @@ import { RoomEnvironment } from './three/RoomEnvironment.js';
 
 const OBJECT = 29, BODIES = 30, STRIDE = 7;
 const BACKGROUND = 0xE9ECF1;
+// Base colors are in sRGB. Keep thrown object finishes independent of the hand.
 const surface = [
-  // color, metalness, roughness
-  [0xd8e2f1, .27, .3], [0xd3e0ed, .59, .28], [0x223047, .09, .53],
-  [0x3e5371, .62, .32], [0x425068, .21, .49], [0x095ded, .40, .25],
-  [0xffc321, .09, .32], [0x161722, .13, .43]
+  [0xe4e6ea,.09,.265], [0xadb3b9,.813,.295], [0x707781,.018,.535],
+  [0xafb5bc,.76,.305], [0x707781,.018,.535], [0x6f7a85,.752,.312],
+  [0xfc9d12,.186,.32], [0x161722,.13,.43],
+  [0xc1c6cc,.84,.231], [0xb1b6bc,.83,.318], [0xd4d9df,.117,.284], [0xc3c7cf,.845,.222]
 ];
+
+// The small white mark is the original Revo3 screen alpha mask (72 x 52, one bit per texel).
+// The surrounding glass tapers to dark blue at the round bezel.
+function screenMaterial() {
+  const logo = atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AAAAAAAAAAH/gAAAAAAAAAP/wD8AAAAAYAf/wH+AAAAA/Af/4H+AAAAB/A//4P+AAAAD/g//4P+AAAAD/gf/4H+AAAAD/g//4H+AAAAD/gf/4D8AAAAB/Af/4AAAAAAA+AP/4AAfAAAAAAP/4AA/wAAAAAP/4cB/4AAAAAf/w8D/4AAAAAwfwcD/4AA4APwH4ID/8AD8A/wB4AD/8AD+B/gB8AH/4AD/D/gA/AH/4AD///wA/gH/wAD/H/gA/4P/gAB8D/gA//f+AAAQD/gA//4AAAAAB/gA//wAABgAA+AA//wAADwAAAAA//wAADwAAAAA//4CABgAAAAB//4fgAAeAAAA//4fwAA/AAAA//4/gAA/AAAA//wfwAA/AAAA//wfgAA/AAAAf/gPgAAeAAAAP/AAAAAAAAAAD+AAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAB+AAAAAAAAAAB/AAAAAAAAAAB+AAAAAAAAAAB+AAAAAAAAAAA+AAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+  const width = 154;
+  const rgba = new Uint8Array(width * width * 4);
+  for (let y = 0; y < width; ++y) {
+    for (let x = 0; x < width; ++x) {
+      const pixel = (x - 40) + (y - 52) * 72;
+      const lit = x >= 40 && x < 112 && y >= 52 && y < 104 &&
+        (logo.charCodeAt(pixel >> 3) & (128 >> (pixel & 7)));
+      const d = Math.hypot(x - 81, y - 81) / 76;
+      const blue = Math.max(0, 1 - d) ** 1.7;
+      const i = 4 * ((width - 1 - y) * width + x);
+      rgba[i] = lit ? 228 : blue * 11;
+      rgba[i+1] = lit ? 246 : 1 + blue * 42;
+      rgba[i+2] = lit ? 255 : 4 + blue * 155;
+      rgba[i+3] = 255;
+    }
+  }
+  const glow = new THREE.DataTexture(rgba, width, width);
+  glow.generateMipmaps = true;
+  glow.minFilter = THREE.LinearMipmapLinearFilter;
+  glow.magFilter = THREE.LinearFilter;
+  glow.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({
+    color:0x040813, metalness:.14, roughness:.174,
+    emissive:0xffffff, emissiveMap:glow, emissiveIntensity:1.35
+  });
+}
+
+// The two shipped resolutions join the round display and wrist mount in one block.
+// The LED triangles are first. Project the original LED UVs in link7 coordinates.
+function separateDisplay(geometry, positions, indices) {
+  const displayCount = indices.length === 5682 ? 80*3 : 450*3;
+  const uv = new Float32Array(positions.length / 3 * 2);
+  for (let i = 0; i < displayCount; ++i) {
+    const j = indices[i], x = positions[3*j], y = positions[3*j+1];
+    uv[j*2] = -6.515621*x + 36.952037*y + .49990055;
+    uv[j*2+1] = 36.926653*x + 6.511168*y + .40814772;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.addGroup(0, displayCount, 0);
+  geometry.addGroup(displayCount, indices.length - displayCount, 1);
+}
 
 function loadMeshes(bodies, die, buffer, existing) {
   const count = new DataView(buffer).getUint32(0, true);
@@ -36,11 +83,19 @@ function loadMeshes(bodies, die, buffer, existing) {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    const display = material === 5;
+    if (display) separateDisplay(geometry, positions, indices);
     if (existing) {
       meshes[n].geometry.dispose();
       meshes[n].geometry = geometry;
     } else {
-      const mesh = new THREE.Mesh(geometry, materials[material]);
+      const joint = material === 1 && ((body >= 8 && body <= 12) || body === 14);
+      let finish = materials[material];
+      if (body < 7) finish = materials[10];
+      if (body === 7 && material === 1) finish = materials[9];
+      if (joint) finish = materials[8];
+      if (material === 1 && body >= 23) finish = materials[11];
+      const mesh = new THREE.Mesh(geometry, display ? [screenMaterial(), finish] : finish);
       mesh.castShadow = mesh.receiveShadow = true;
       (body === OBJECT ? die : bodies[body]).add(mesh);
       meshes.push(mesh);
@@ -91,14 +146,27 @@ function trajectory({samples, contact}, active) {
 function studio(scene, renderer) {
   const room = new RoomEnvironment();
   room.rotation.x = Math.PI / 2;
+  // Bake two opposing strip-light reflections into the environment once.
+  const panel = new THREE.PlaneGeometry();
+  function strip(x, y, z, width, height, color, power) {
+    const card = new THREE.Mesh(panel, new THREE.MeshBasicMaterial({
+      color:new THREE.Color(color).multiplyScalar(power), side:THREE.DoubleSide
+    }));
+    card.position.set(x, y, z);
+    card.scale.set(width, height, 1);
+    card.lookAt(0, 0, 0);
+    room.add(card);
+  }
+  strip(-6.8, 2.4, 4.6, 2.15, 8.3, 0xfff8ee, 6.0);
+  strip(7.1, 1.2, -3.8, 1.6, 8.1, 0xd9ebff, 7.5);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(room, .025, .1, 100, {size: 128});
   scene.environment = environment.texture;
-  scene.environmentIntensity = .62;
+  scene.environmentIntensity = .57;
   room.dispose();
   pmrem.dispose();
 
-  const key = new THREE.DirectionalLight(0xfffaf6, 2.05);
+  const key = new THREE.DirectionalLight(0xfffaf6, 1.75);
   key.position.set(-2.5, -2.3, 5.5);
   key.target.position.set(-.45, .3, 1.1);
   key.castShadow = true;
@@ -110,7 +178,7 @@ function studio(scene, renderer) {
   key.shadow.bias = -.0002;
   Object.assign(key.shadow.camera, {left:-1.2, right:1.2, bottom:-1.25, top:1.25, near:2, far:8});
   key.shadow.camera.updateProjectionMatrix();
-  const rim = new THREE.DirectionalLight(0xe8f4ff, 2.25);
+  const rim = new THREE.DirectionalLight(0xe8f4ff, 1.9);
   rim.position.set(1.4, 1.1, 1.5);
   scene.add(key, key.target, rim);
 
@@ -316,7 +384,11 @@ export function createViewer(canvas, buffer, loadAsset, loadDetails) {
       scene.traverse(node => {
         if (!node.isMesh) return;
         resources.add(node.geometry);
-        resources.add(node.material);
+        const list = Array.isArray(node.material) ? node.material : [node.material];
+        for (const material of list) {
+          resources.add(material);
+          if (material.emissiveMap) resources.add(material.emissiveMap);
+        }
       });
       resources.forEach(resource => resource.dispose());
       disposeStudio();

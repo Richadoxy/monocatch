@@ -271,7 +271,7 @@
     viewer?.dispose()
     viewer = null
     canvas.hidden = true
-    movie.poster = 'media/wide.webp'
+    movie.poster = 'media/wide.webp?v=5'
     movie.hidden = false
     for (const el of [$('.view-tools'),$('.throw-controls'),$('#take-picker'),auto]) el.hidden = true
     status.textContent = ''
@@ -282,7 +282,7 @@
     takes = [{frames:height.length, contact:36, stable:79, height}]
     showObject({id:'D00',name:'Yellow die',size:[58,58,58],mass:80.8,split:'Single-die policy'})
     movie.onloadedmetadata = () => {movie.currentTime = frame/20}
-    movie.src = await videoURL('media/wide.mp4')
+    movie.src = await videoURL('media/wide.mp4?v=5')
     movie.playbackRate = speeds[speed]*3
     movie.preload = 'auto'
     movie.load()
