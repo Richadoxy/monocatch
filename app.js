@@ -33,7 +33,9 @@ function openMenu(on) {
 }
 // Deep links should open at their destination without scrolling through the film.
 document.addEventListener('click', e => {
-  if (e.target.closest('a[href^="#"]')) document.documentElement.classList.add('smooth')
+  const link = e.target.closest('a[href^="#"]')
+  // Reach the replay immediately, without scrolling past media in other chapters.
+  if (link) document.documentElement.classList.toggle('smooth',link.hash !== '#simulation')
 }, {capture:true})
 menu.onclick = () => openMenu(!nav.classList.contains('open'))
 document.addEventListener('click', e => {

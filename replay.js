@@ -56,7 +56,12 @@
     }
   }
   function start() {
-    if (!take || !canPlay || picker.open || document.hidden) return
+    if (!take || picker.open || document.hidden) return
+    // The first pointer event can arrive before IntersectionObserver catches up.
+    if (!canPlay) {
+      const box = player.getBoundingClientRect()
+      if (box.bottom <= 0 || box.top >= innerHeight) return
+    }
     if (frame >= take.frames - 1.01) draw(0)
     previousTime = performance.now()
     playing = true

@@ -495,3 +495,23 @@ article p{font-size:1.09rem;line-height:1.55;color:var(--ink);margin-bottom:1em}
   #favorites{gap:3px}
   #browse,#shuffle{padding:0 12px}
 }
+
+/* Keep the replay controls in the initial Explore viewport on laptops. */
+@media(min-width:851px) and (max-height:960px){
+  #simulation{padding-top:90px}
+  #simulation .wrap{display:grid;grid-template-columns:1fr 46%;column-gap:4%}
+  #simulation .eyebrow{margin-bottom:9px;align-self:end}
+  #sim-heading{grid-column:1;font-size:clamp(34px,4.12vw,56px)}
+  #explore-lede{grid-area:1/2/3/3;align-self:end;margin:0;font-size:clamp(16px,1.28vw,18px);line-height:1.46}
+  #simulation .throw-controls,#simulation .simulation-layout,#sim-note{grid-column:1/-1}
+  #simulation .throw-controls{margin-top:22px}
+  #simulation .simulation-layout{margin-top:18px}
+}
+@media(max-width:850px) and (max-height:900px){
+  #simulation{padding-top:78px}
+  #simulation .eyebrow{margin-bottom:10px}
+  #sim-heading{font-size:clamp(28px,8.5vw,42px)}
+  #explore-lede{margin-top:12px;font-size:16px;line-height:1.4}
+  #simulation .throw-controls{margin-top:16px}
+  #simulation .simulation-layout{margin-top:14px}
+}
