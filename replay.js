@@ -15,7 +15,7 @@
     return on
   }
   const seconds = f => (f/60).toFixed(2) + ' s'
-  const thumbnail = id => 'viewer/objects/' + id + '.webp'
+  const thumbnail = id => quickIcons[id] || 'viewer/lite/' + id + '.webp'
   const size = obj => new Set(obj.size).size === 1 ? obj.size[0] : obj.size.join(' × ')
   const random = items => items[Math.floor(Math.random() * items.length)]
   let canvas = $('#sim-canvas'), viewer, catalog, current, takes, take, index, frame = 0
@@ -88,38 +88,59 @@
     else start()
   }
 
-  // Per object, the five arrays contain XYZ in 0.1 mm units and normalized XYZW
-  // for each of the 29 robot links plus the object.
+  // Each packet includes the selected motion at 60 Hz, plus the four other
+  // object paths. Never animate the robot from a path-only entry.
   const packed = typeof DecompressionStream !== 'undefined'
-  async function getSamples(id,priority) {
+  async function samples(obj,number,priority) {
+    const id = obj.id
     if (packed) {
       try {
+        const response = id==='A01' && number===3
+          ? new Response(Uint8Array.from(atob(firstThrow),c=>c.charCodeAt(0)))
+          : await fetch('viewer/throws/'+id+'-'+number+'.mct',{priority})
+        return {data:await decodeThrow(response,obj.takes,number),partial:true}
+      } catch { /* Fall back to the original five-throw file. */ }
+      try {
         const response = await fetch('viewer/packed/'+id+'.mcr',{priority})
-        if (response.ok) return await decodeRuns(response)
-      } catch { /* Use the uncompressed recording if decoding fails. */ }
+        if (response.ok) return {data:await decodeRuns(response)}
+      } catch { /* Use uncompressed recordings if gzip decoding fails. */ }
     }
     const response = await fetch('viewer/runs/'+id+'.bin',{priority})
     if (!response.ok) throw new Error('Recording unavailable')
-    return new Int16Array(await response.arrayBuffer())
+    return {data:new Int16Array(await response.arrayBuffer())}
   }
-  async function loadTakes(obj,priority = 'high') {
-    const data = await getSamples(obj.id,priority)
+  async function readTake(obj,number,priority) {
+    const {data,partial} = await samples(obj,number,priority)
     const stride = 30 * 7
     if (data.length !== obj.takes.reduce((sum,t)=>sum+t.frames*stride,0)) throw new Error('Invalid recording')
     let offset = 0
-    return obj.takes.map(meta => {
+    return obj.takes.map((meta,i) => {
+      const pathOnly = partial && i!==number
       const samples = new Float32Array(meta.frames * stride)
-      for (let i = 0; i < samples.length; i += 7) {
-        for (let k = 0; k < 3; k++) samples[i+k] = data[offset+i+k] / 10000
-        const q = offset + i + 3
+      for (let j = pathOnly ? 203 : 0; j < samples.length; j += pathOnly ? stride : 7) {
+        for (let k = 0; k < 3; k++) samples[j+k] = data[offset+j+k] / 10000
+        if (pathOnly) continue
+        const q = offset + j + 3
         const length = Math.hypot(data[q],data[q+1],data[q+2],data[q+3])
-        for (let k = 0; k < 4; k++) samples[i+3+k] = data[q+k] / length
+        for (let k = 0; k < 4; k++) samples[j+3+k] = data[q+k] / length
       }
       offset += samples.length
       const height = Array.from({length:meta.frames},(_,i)=>samples[(i+1)*stride-5])
-      return {...meta, samples, height}
+      return {...meta, samples, height, pathOnly}
     })
   }
+  // Bound retained decoded data during long shuffle sessions.
+  const recordings = new Map()
+  function loadTakes(obj,number,priority='high') {
+    const key = obj.id+'-'+number
+    if (recordings.has(key)) return recordings.get(key)
+    const work = readTake(obj,number,priority)
+    recordings.set(key,work)
+    if (recordings.size>8) recordings.delete(recordings.keys().next().value)
+    work.catch(()=>{ if(recordings.get(key)===work) recordings.delete(key) })
+    return work
+  }
+
   function showObject(obj) {
     current = obj
     $('#current-image').src = thumbnail(obj.id)
@@ -216,20 +237,21 @@
   // data-saving visitor never starts speculative downloads.
   let queued
   const randomObject = () => random(catalog.filter(obj => obj !== current))
+  const anotherThrow = obj => random(obj.takes.map((_,i)=>i).filter(i=>i!==index))
   function primeShuffle() {
     if (!enabled(auto) || queued || navigator.connection?.saveData) return
-    const obj = randomObject()
-    const poses = loadTakes(obj,'low')
-    queued = {obj,poses}
-    poses.catch(() => { if (queued?.poses === poses) queued = null })
+    const obj = randomObject(), number = anotherThrow(obj)
+    queued = {obj,number}
+    loadTakes(obj,number,'low').catch(()=>{})
+    if (obj.id !== 'D00' && !canvas.classList.contains('flat')) loadAsset(obj.id,'low').catch(()=>{})
     const icon = new Image()
     icon.fetchPriority = 'low'
     icon.src = thumbnail(obj.id)
-    if (obj.id !== 'D00' && !canvas.classList.contains('flat')) loadAsset(obj.id)
   }
   function shuffle() {
     const obj = queued?.obj || randomObject()
-    const number = random(obj.takes.map((_,i)=>i).filter(i=>i!==index))
+    const number = queued?.number ?? anotherThrow(obj)
+    queued = null
     choose(obj.id,number,!reduced.matches || enabled(auto))
   }
   async function choose(id, number, play = !reduced.matches) {
@@ -237,17 +259,15 @@
     const token = ++request
     const obj = catalog.find(row=>row.id === id)
     const owner = viewer
-    if (number == null && obj === current) number = random(obj.takes.map((_,i)=>i).filter(i=>i!==index))
+    number ??= obj===current ? anotherThrow(obj) : id==='D00' ? 0 : Math.floor(Math.random()*obj.takes.length)
     status.textContent = ''
-    if (obj !== current) {
+    const changed = obj !== current
+    if (changed || takes[number].pathOnly) {
       player.setAttribute('aria-busy',true)
       status.textContent = 'Loading ' + obj.name + '…'
-      // Settle both requests so a late mesh can be freed even if its poses failed.
-      const recordings = obj === queued?.obj ? queued.poses : loadTakes(obj)
-      if (obj === queued?.obj) queued = null
-      const [poses,mesh] = await Promise.allSettled([recordings,owner.loadObject(id)])
+      const [poses,mesh] = await Promise.allSettled([loadTakes(obj,number),changed ? owner.loadObject(id) : null])
       if (token !== request || poses.status === 'rejected' || mesh.status === 'rejected') {
-        owner.discard?.(mesh.value)
+        if (changed) owner.discard?.(mesh.value)
         if (token !== request) return
         if (!current) throw new Error('Initial recording unavailable')
         player.setAttribute('aria-busy',false)
@@ -256,11 +276,11 @@
         return
       }
       status.textContent = ''
-      owner.setObject(mesh.value)
+      if (changed) owner.setObject(mesh.value)
       takes = poses.value
-      showObject(obj)
+      if (changed) showObject(obj)
     }
-    showTake(number ?? (id === 'D00' ? 0 : Math.floor(Math.random() * takes.length)),play)
+    showTake(number,play)
     enable3D()
   }
 
@@ -288,17 +308,18 @@
     movie.load()
     showTake(0,false)
   }
-  // Make the selector and plot usable as soon as the first poses arrive.
-  // A separate canvas lets the 3D renderer take over without restarting a throw.
+  // Small, fully interactive mesh first. Load the studio renderer in the
+  // background, retaining the active take and camera across both upgrades.
   let pending3D, switching = false
   function useProjection() {
     viewer?.dispose()
     const fresh = document.createElement('canvas')
     fresh.id = 'sim-canvas'
     fresh.className = 'flat'
+    fresh.dataset.quality = 'projection'
     canvas.replaceWith(fresh)
     canvas = fresh
-    viewer = createProjection(canvas)
+    viewer = createProjection(canvas,thumbnail)
     viewer.setCompare(enabled(compare))
     viewer.setTrail(enabled($('#trail')))
     $('#follow').hidden = $('#reset').hidden = true
@@ -314,26 +335,36 @@
     viewer.setObject(image)
     status.textContent = ''
     showTake(index,false,frame)
+    enable3D()
   }
   async function enable3D() {
     if (!pending3D || switching || !current || player.getAttribute('aria-busy') === 'true') return
-    const {scene,stage} = pending3D
+    const {scene,stage,done} = pending3D
     const obj = current
     switching = true
     try {
       const mesh = await scene.loadObject(obj.id)
-      // Keep the most recent selection if it changed during the mesh download.
+      const view = viewer?.getView?.()
+      // Let a gesture finish on its original canvas.
+      if (view?.dragging) {
+        scene.discard(mesh)
+        setTimeout(enable3D,100)
+        return
+      }
       if (obj !== current || player.getAttribute('aria-busy') === 'true') {
         scene.discard(mesh)
         return
       }
       scene.setObject(mesh)
-      scene.setTake(takes,index)
       scene.setCompare(enabled(compare))
       scene.setTrail(enabled($('#trail')))
+      if (view) scene.restoreView(view)
+      scene.setTake(takes,index)
       scene.setFrame(frame)
       stage.setAttribute('aria-label',canvas.getAttribute('aria-label'))
-      stage.addEventListener('webglcontextlost',()=>restoreProjection().catch(movieOnly),{once:true})
+      stage.addEventListener('webglcontextlost',()=>{
+        if (canvas===stage) restoreProjection().catch(movieOnly)
+      },{once:true})
       viewer.dispose()
       canvas.replaceWith(stage)
       viewer = scene
@@ -343,57 +374,108 @@
       $('#follow').hidden = $('#reset').hidden = false
       hint.textContent = 'Drag to rotate · Scroll or pinch to zoom'
       pending3D = null
+      done()
     } catch {
       scene.dispose()
       stage.remove()
       pending3D = null
-      hint.textContent = '2D projection'
+      done()
     } finally {
       switching = false
-      if (pending3D) enable3D()
+      if (pending3D && !viewer?.getView?.().dragging) enable3D()
     }
   }
-  // Fetch the selected mesh and texture together. Keep only the most recent
-  // asset in memory, including while the renderer is starting up.
-  let asset
-  function loadAsset(id) {
-    if (id === asset?.id) return asset.promise
+
+  const assets = new Map()
+  let startup
+  function warmup() {
+    if (!packed || !window.WebGL2RenderingContext || location.protocol==='file:') return
+    if (!startup) {
+      startup = fetch('viewer/lite/start.pack',{priority:'high'}).then(async response=>{
+        if (!response.ok) throw new Error('Preview unavailable')
+        const buffer = await response.arrayBuffer()
+        const split = new DataView(buffer).getUint32(0,true)
+        return {robot:buffer.slice(4,split),duck:buffer.slice(split)}
+      })
+      startup.catch(()=>{ startup=null })
+    }
+    return startup
+  }
+  // Albedo and geometry are fetched together to avoid another network round trip.
+  async function smallObject(id,priority) {
+    const packet = id==='A01' ? new Response((await warmup()).duck)
+      : await fetch('viewer/lite/'+id+'.mco',{priority})
+    if (!packet.ok) throw new Error('Missing object')
+    const decoded = packet.body.pipeThrough(new DecompressionStream('gzip'))
+    const bytes = await new Response(decoded).arrayBuffer()
+    const offset = 4 + new DataView(bytes).getUint32(0,true)
+    const image = new Image()
+    const url = URL.createObjectURL(new Blob([bytes.slice(offset)],{type:'image/webp'}))
+    try {
+      image.src = url
+      await image.decode()
+      return {id,data:bytes.slice(4,offset),image}
+    } finally { URL.revokeObjectURL(url) }
+  }
+  async function originalObject(id,priority) {
     const {texture} = catalog.find(o => o.id === id)
     const image = new Image()
+    image.fetchPriority = priority
     image.src = 'viewer/objects/textures/'+texture+'_albedo.png'
-    const promise = Promise.all([
-      fetch('viewer/objects/'+id+'.bin').then(r => {
+    const [data] = await Promise.all([
+      fetch('viewer/objects/'+id+'.bin',{priority}).then(r => {
         if (!r.ok) throw new Error('Mesh unavailable')
         return r.arrayBuffer()
-      }),
-      image.decode()
-    ]).then(([data])=>({id,data,image}))
-    asset = {id,promise}
-    promise.catch(() => { if (asset?.promise === promise) asset = null })
-    return promise
+      }),image.decode()
+    ])
+    return {id,data,image}
   }
-  async function robotMesh() {
-    if (packed) return decodeReplay(await fetch('viewer/preview.pack'))
+  function loadAsset(id,priority='high') {
+    if (assets.has(id)) return assets.get(id)
+    const work = packed ? smallObject(id,priority).catch(()=>originalObject(id,priority)) : originalObject(id,priority)
+    assets.set(id,work)
+    work.catch(()=>assets.delete(id))
+    return work
+  }
+  async function originalRobot() {
+    if (packed) return decodeReplay(await fetch('viewer/lite/studio.pack',{priority:'low'}))
     const r = await fetch('viewer/replay.bin')
     if (!r.ok) throw new Error('Robot mesh unavailable')
-    // Older browsers use the original file, including the old 86-frame clip.
     const raw = await r.arrayBuffer()
     return new Blob([raw.slice(0,4),raw.slice(4+86*210*4)]).arrayBuffer()
   }
-  async function prepare3D(stage) {
+  async function mount(factory,buffer,quality,details) {
+    if (!viewer) return
+    const stage = document.createElement('canvas')
+    stage.style.visibility = 'hidden'
+    stage.dataset.quality = quality
+    canvas.before(stage)
     try {
-      const [module,buffer] = await Promise.all([
-        import('./viewer/scene.min.js'), robotMesh()
-      ])
-      stage.style.visibility = 'hidden'
-      canvas.before(stage)
-      const details = packed ? () => fetch('viewer/meshes.pack').then(decodeReplay) : null
-      pending3D = {stage, scene:module.createViewer(stage,buffer,loadAsset,details)}
-      enable3D()
-    } catch {
-      stage.remove()
-      hint.textContent = '2D projection'
+      if (!stage.getContext('webgl2',{antialias:true,alpha:false})) {
+        stage.remove()
+        return false
+      }
+      const scene = factory(stage,buffer,loadAsset,details,originalObject)
+      await new Promise(done=>{
+        pending3D = {stage,scene,done}
+        enable3D()
+      })
+    } catch { stage.remove() }
+  }
+  async function prepare3D() {
+    if (packed) {
+      try {
+        const {robot} = await warmup()
+        const buffer = await decodeReplay(new Response(robot))
+        if (await mount(createFastViewer,buffer,'interactive')===false) return
+      } catch { /* The standard renderer can also start independently. */ }
     }
+    if (navigator.connection?.saveData && canvas.dataset.quality==='interactive') return
+    try {
+      const [module,buffer] = await Promise.all([import('./viewer/scene.min.js'),originalRobot()])
+      const details = packed ? ()=>fetch('viewer/meshes.pack').then(decodeReplay) : null
+      await mount(module.createViewer,buffer,'studio',details)
+    } catch { /* Keep the working projection or interactive mesh. */ }
   }
   async function init() {
     if (location.protocol === 'file:') return movieOnly()
@@ -401,20 +483,26 @@
       catalog = replayCatalog
       setupPicker()
       useProjection()
+      warmup()
       await choose('A01',3,false)
       movie.hidden = true
       for (const el of [$('.view-tools'),$('.throw-controls'),$('#take-picker'),auto]) el.hidden = false
-      const stage = document.createElement('canvas')
-      if (window.WebGL2RenderingContext && stage.getContext('webgl2',{antialias:true,alpha:false})) {
-        hint.textContent = '2D preview · Loading 3D…'
-        prepare3D(stage)
-        loadAsset('A01')
-      }
+      if (window.WebGL2RenderingContext) prepare3D()
     } catch { movieOnly() }
   }
-  let nearReplay = false
+  const link = $('nav a[href="#simulation"]')
+  // A navigation click starts work before the smooth scroll reaches the viewer.
+  for (const name of ['pointerenter','focus','pointerdown']) link.addEventListener(name,warmup,{once:true})
+  if (location.hash==='#simulation') warmup()
+  else if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) {
+    // Start the 48 KB overview after the landing page, during reading time.
+    addEventListener('load',()=>setTimeout(warmup,650),{once:true})
+  }
+
+  let nearReplay = false, started = false
   function startWhenNear() {
-    if (!nearReplay || (scrolling && location.hash !== '#simulation')) return
+    if (started || !nearReplay || (scrolling && location.hash !== '#simulation')) return
+    started = true
     observer.disconnect()
     onRest.delete(startWhenNear)
     init()
@@ -423,6 +511,10 @@
     nearReplay = entry.isIntersecting
     startWhenNear()
   },{rootMargin:'120px 0px 220px'})
+  link.addEventListener('click',()=>{
+    nearReplay = true
+    startWhenNear()
+  },{once:true})
   onRest.add(startWhenNear)
   observer.observe(player)
   new IntersectionObserver(([entry]) => {

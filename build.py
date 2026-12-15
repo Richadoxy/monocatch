@@ -3,6 +3,7 @@
 Edit the HTML outside the two generated blocks, or edit the CSS / JS sources.
 Run this script after changes. No build tools are needed on the server.
 """
+from base64 import b64encode
 from hashlib import sha256
 from pathlib import Path
 import os
@@ -42,9 +43,18 @@ def build():
 
     entry = """import {createViewer as createProjection} from './viewer/flat.js'
 import replayCatalog from './viewer/catalog.json'
-import {decodeRuns} from './viewer/runs.js'
+import {createViewer as createFastViewer} from './viewer/fast.js'
+import quickIcons from './viewer/lite/icons.json'
+import {decodeRuns,decodeThrow} from './viewer/runs.js'
 import {decodeReplay} from './viewer/mesh.js'
 """
+    lite = Path('viewer/lite')
+    robot = (lite / 'robot.pack').read_bytes()
+    (lite / 'start.pack').write_bytes(
+        (4 + len(robot)).to_bytes(4, 'little') + robot + (lite / 'A01.mco').read_bytes())
+    # Start playback from the page itself, even while WebGL streams in.
+    packet = Path('viewer/throws/A01-3.mct').read_bytes()
+    entry += "const firstThrow='" + b64encode(packet).decode() + "'\n"
     entry += '\n;\n'.join(Path(p).read_text() for p in [
         'app.js', 'method.js', 'height.js', 'replay.js'
     ])

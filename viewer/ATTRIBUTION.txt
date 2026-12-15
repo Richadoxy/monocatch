@@ -19,3 +19,10 @@ The initial 3D view uses a simplified version of the robot and die geometry,
 with the original material boundaries and surface normals. Zooming in loads
 the detailed meshes. The packed recordings decode losslessly to the same
 60 Hz positions and rotations used by the standard binary files.
+
+The lite directory contains simplified meshes, reduced textures and thumbnails
+derived from the same assets. The interactive renderer uses the same link
+transforms. Close-ups switch to the full mesh when available. Each throws
+packet holds one lossless take and the four other object paths. Rebuild
+the packets with python3 viewer/pack_throws.py, verify them with
+node viewer/verify-throws.mjs, then run build.py to refresh the inline take.

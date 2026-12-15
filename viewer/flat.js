@@ -12,7 +12,7 @@ function point(take, i, body = 29) {
   return project(p[j],p[j+1],p[j+2])
 }
 
-export function createViewer(canvas) {
+export function createViewer(canvas, thumbnail) {
   const ctx = canvas.getContext('2d')
   let take, image, frame = 0, paths = [], selected = 0, trail = true, compare = false
   let center, size, disposed = false
@@ -26,7 +26,7 @@ export function createViewer(canvas) {
     paths = takes.map(t => {
       for (let f=0; f<t.frames; f++) {
         include(point(t,f))
-        if (f%6===0) for (let b=0;b<29;b++) include(point(t,f,b))
+        if (!t.pathOnly && f%6===0) for (let b=0;b<29;b++) include(point(t,f,b))
       }
       return Array.from({length:Math.min(t.frames,t.contact+1)},(_,f)=>point(t,f))
     })
@@ -103,7 +103,7 @@ export function createViewer(canvas) {
   return {
     async loadObject(id) {
       const icon = new Image()
-      icon.src = 'viewer/objects/'+id+'.webp'
+      icon.src = thumbnail(id)
       await icon.decode()
       return icon
     },

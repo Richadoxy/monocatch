@@ -48,7 +48,7 @@ function screenMaterial() {
 // The two shipped resolutions join the round display and wrist mount in one block.
 // The LED triangles are first. Project the original LED UVs in link7 coordinates.
 function separateDisplay(geometry, positions, indices) {
-  const displayCount = indices.length === 5682 ? 80*3 : 450*3;
+  const displayCount = indices.length === 37848 ? 450*3 : 80*3;
   const uv = new Float32Array(positions.length / 3 * 2);
   for (let i = 0; i < displayCount; ++i) {
     const j = indices[i], x = positions[3*j], y = positions[3*j+1];
@@ -214,7 +214,7 @@ function studio(scene, renderer) {
   };
 }
 
-export function createViewer(canvas, buffer, loadAsset, loadDetails) {
+export function createViewer(canvas, buffer, loadAsset, loadDetails, loadOriginal) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BACKGROUND);
   const bodies = Array.from({length: BODIES}, () => new THREE.Group());
@@ -265,6 +265,7 @@ export function createViewer(canvas, buffer, loadAsset, loadDetails) {
   function draw() {
     if (disposed || !take) return;
     renderer.render(scene, camera);
+    if (camera.zoom > 1.25) refine(model);
     // At the overview scale use the light mesh. Refine it on the first close-up.
     if (loadDetails && camera.zoom > 1.5) {
       const upgrade = loadDetails;
@@ -276,6 +277,22 @@ export function createViewer(canvas, buffer, loadAsset, loadDetails) {
       }).catch(() => { /* The overview mesh remains usable offline. */ });
     }
   }
+  // Refine the selected object on demand without delaying a switch.
+  // Abandon stale responses if another throw was selected in the meantime.
+  function refine(object) {
+    if (!loadOriginal || !object || object.userData.requested) return;
+    object.userData.requested = true;
+    loadOriginal(object.name,'low').then(asset => {
+      if (disposed || object !== model) return;
+      const detail = createObject(asset);
+      detail.userData.requested = true;
+      disposeObject(object);
+      model = detail;
+      bodies[OBJECT].add(detail);
+      draw();
+    }).catch(() => { /* Keep the lightweight material and geometry. */ });
+  }
+
   let cachedWidth, cachedHeight, cachedRatio;
   function resize() {
     if (disposed) return;
@@ -363,6 +380,15 @@ export function createViewer(canvas, buffer, loadAsset, loadDetails) {
       camera.updateProjectionMatrix();
       controls.update();
       draw();
+    },
+    restoreView({target, position, following:follow, zoom}) {
+      following = follow;
+      controls.zoomToCursor = controls.enablePan = !following;
+      controls.target.fromArray(target);
+      camera.position.fromArray(position);
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+      controls.update();
     },
     setFrame(frame) {
       applyPose(frame);
