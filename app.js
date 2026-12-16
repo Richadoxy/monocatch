@@ -12,7 +12,7 @@ function changeButton(button, symbol, label) {
 // Real robot counts per ten hand throws, Table III of the manuscript.
 const trials = [
   ['duck', 'Toy duck', 6, 5], ['red', 'Red sandbag', 9, 9], ['pink', 'Pink ball', 6, 5],
-  ['die', 'PLA die', 8, 7], ['green', 'Green knob', 6, 5], ['eggplant', 'Eggplant sandbag', 9, 9],
+  ['die', 'PLA dice', 8, 7], ['green', 'Green knob', 6, 5], ['eggplant', 'Eggplant sandbag', 9, 9],
   ['head', 'Toy figure head', 7, 6], ['wood', 'Wooden block', 8, 6], ['yellow', 'Yellow block', 7, 7],
   ['gray', 'Gray cylinder', 7, 5], ['brown', 'Brown sandbag', 8, 8], ['nut', 'Nut and bolt', 7, 6]
 ]
@@ -145,7 +145,7 @@ projectFilm.addEventListener('click', event => {
   event.preventDefault()
   filmDialog.showModal()
   filmStatus.textContent = 'Loading film…'
-  filmVideo.poster = 'media/monocatch.webp?v=7'
+  filmVideo.poster = 'media/monocatch.webp?v=8'
   filmVideo.src = projectFilm.href
   filmVideo.play().catch(err => {
     if (err.name === 'NotAllowedError') filmStatus.textContent = ''

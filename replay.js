@@ -7,7 +7,7 @@
   const auto = $('#auto-shuffle'), compare = $('#compare'), status = $('#sim-status')
   const speeds = [1/3, .1, .5, 1], labels = ['⅓×','0.1×','0.5×','1×']
   const favorites = ['A01','S03','C01','R06','P03','D00']
-  const families = {A:'Animal',S:'Ball',C:'Cube',R:'Rod',P:'Plate',D:'Die'}
+  const families = {A:'Animal',S:'Ball',C:'Cube',R:'Rod',P:'Plate',D:'Dice'}
   const enabled = el => el.getAttribute('aria-pressed') === 'true'
   const toggle = el => {
     const on = !enabled(el)
@@ -311,11 +311,11 @@
     for (const el of [$('.view-tools'),$('.throw-controls'),$('#take-picker'),auto]) el.hidden = true
     status.textContent = ''
     hint.textContent = 'Recorded simulation'
-    $('#explore-lede').textContent = 'Drag along the height chart to follow the die from flight to first contact and stable grasp.'
-    $('#sim-note').textContent = 'Showing the single-die recording from Figure 2. Open the online project page for the interactive object library.'
+    $('#explore-lede').textContent = 'Drag along the height chart to follow the dice from flight to first contact and stable grasp.'
+    $('#sim-note').textContent = 'Showing the dice recording from Figure 2. Open the online project page for the interactive object library.'
     const height = [1519,1518,1519,1518,1552,1583,1611,1637,1660,1680,1697,1712,1724,1733,1740,1744,1745,1743,1739,1732,1722,1709,1694,1676,1655,1632,1606,1577,1545,1511,1474,1434,1391,1346,1298,1267,1249,1246,1247,1246,1248,1251,1255,1259,1262,1264,1262,1259,1256,1252,1250,1247,1244,1245,1243,1242,1240,1238,1236,1236,1235,1235,1234,1234,1234,1235,1235,1235,1235,1235,1235,1236,1236,1236,1236,1236,1236,1236,1236,1236,1237,1237,1237,1237,1238,1238].map(mm=>mm/1000)
     takes = [{frames:height.length, contact:36, stable:79, height}]
-    showObject({id:'D00',name:'Yellow die',size:[58,58,58],mass:80.8,split:'Single-die policy'})
+    showObject({id:'D00',name:'Yellow dice',size:[58,58,58],mass:80.8,split:'Dice-only policy'})
     movie.onloadedmetadata = () => {movie.currentTime = frame/20}
     movie.src = await videoURL('media/wide.mp4?v=5')
     movie.playbackRate = speeds[speed]*3

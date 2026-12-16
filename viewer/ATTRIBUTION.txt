@@ -1,4 +1,4 @@
-Original die author: Glowbox 3D
+Original dice model by Glowbox 3D
 Source: https://sketchfab.com/3d-models/none-03c7f64e5fdd4786862b4828b9dbe9e8
 License recorded by the supplied asset: CC Attribution
 Modifications: uniformly scaled 70 mm to 58 mm, centered bounding box, yellow / midnight green 11501 display materials, 80.8 g (user specified) rigid body and recomputed inertia. Original visual and collision topology retained.
@@ -11,11 +11,11 @@ The additional meshes and preview images are derived from the MonoCatch
 CatchObjects50 simulation assets. The viewer preserves their local coordinates
 and uses quantized vertices and the original albedo textures. The five takes
 per object are selected successful Isaac Lab recordings for visualization.
-The yellow die uses the separate single-die policy. Its first take is the
+The robot uses a separate policy for the yellow dice. The first take is the
 original Figure 2 sequence. These examples are separate from the evaluation
 used to report aggregate success rates.
 
-The initial 3D view uses a simplified version of the robot and die geometry,
+The initial 3D view uses a simplified version of the robot and dice geometry,
 with the original material boundaries and surface normals. Zooming in loads
 the detailed meshes. The packed recordings decode losslessly to the same
 60 Hz positions and rotations used by the standard binary files.
