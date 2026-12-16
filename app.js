@@ -145,7 +145,7 @@ projectFilm.addEventListener('click', event => {
   event.preventDefault()
   filmDialog.showModal()
   filmStatus.textContent = 'Loading film…'
-  filmVideo.poster = 'media/monocatch.webp?v=5'
+  filmVideo.poster = 'media/monocatch.webp?v=7'
   filmVideo.src = projectFilm.href
   filmVideo.play().catch(err => {
     if (err.name === 'NotAllowedError') filmStatus.textContent = ''
@@ -369,19 +369,60 @@ $('#failures').ontoggle = e => {
   if (!e.target.open) $$('#failures video').forEach(video => video.pause())
 }
 
+// Figure files use the same near-viewport observer as the other page media.
+// Only the selected spread is visible to that observer.
+const figureTabs = $$('#figure-switch button')
+figureTabs.forEach(tab => {
+  tab.onclick = () => {
+    setPressed(figureTabs,tab)
+    for (const btn of figureTabs) {
+      document.getElementById(btn.getAttribute('aria-controls')).hidden = btn !== tab
+    }
+  }
+})
+const figureDialog = $('#figure-dialog')
+const zoomFigure = $('#figure-zoom')
+const figureViewport = $('.figure-viewport')
+for (const open of $$('.figure-view')) {
+  open.onclick = () => {
+    const figure = open.closest('figure')
+    $('#figure-heading').textContent = $('figcaption a',figure).textContent + ' · ' + $('strong',figure).textContent
+    const art = $('.figure-art',open).cloneNode(true)
+    const imgs = $$('img',art)
+    for (const img of imgs) img.src = img.dataset.src
+    const ratio = imgs.reduce((sum,img) => sum + Number(img.getAttribute('height'))/Number(img.getAttribute('width')),0)
+    zoomFigure.style.setProperty('--fit-width', (75/ratio)+'svh')
+    zoomFigure.setAttribute('aria-pressed',false)
+    zoomFigure.replaceChildren(art)
+    figureDialog.showModal()
+    figureViewport.scrollTo(0,0)
+  }
+}
+zoomFigure.onclick = event => {
+  const r = zoomFigure.getBoundingClientRect()
+  const x = event.detail ? (event.clientX-r.left)/r.width : .5
+  const y = event.detail ? (event.clientY-r.top)/r.height : .5
+  zoomFigure.setAttribute('aria-pressed',zoomFigure.getAttribute('aria-pressed') !== 'true')
+  figureViewport.scrollTo(zoomFigure.offsetWidth*x - figureViewport.clientWidth/2,
+                          zoomFigure.offsetHeight*y - figureViewport.clientHeight/2)
+}
+figureDialog.onclose = () => zoomFigure.replaceChildren()
+
 // Table I. Each pair contains the mean and sample SD in percentage points.
 const simulated = {
   unseen:[
     ['MonoCatch',[79.55,.57],[66.42,.83]],
     ['Without intercept prediction',[62.52,1.08],[54.45,.84]],
-    ['No arm action input to hand',[70.38,.44],[46.60,1.02]],
+    ['Without pre-contact cushioning reward',[73.40,.69],[58.88,.58]],
+    ['Without arm-action conditioning',[70.38,.44],[46.60,1.02]],
     ['Pixel2Catch-style',[57.26,.54],[44.05,.70]],
     ['Catch It!-style (3D)',[46.38,1.42],[15.91,.65]]
   ],
   seen:[
     ['MonoCatch',[79.10,1.48],[67.07,1.52]],
     ['Without intercept prediction',[59.94,1.22],[52.57,1.38]],
-    ['No arm action input to hand',[69.06,.69],[46.66,1.19]],
+    ['Without pre-contact cushioning reward',[72.44,.53],[57.45,1.11]],
+    ['Without arm-action conditioning',[69.06,.69],[46.66,1.19]],
     ['Pixel2Catch-style',[56.05,.67],[44.34,.84]],
     ['Catch It!-style (3D)',[45.73,.81],[14.91,.41]]
   ]
@@ -400,7 +441,7 @@ function results(group) {
     rows[0].slice(1).map(value => value[0].toFixed(2)+'%')
   const intro = {
     real:'The simulation-trained policies ran on a Flexiv Rizon 4 arm and a BrainCo Revo 3 hand without further tuning. The robot caught 26 of 30 sandbag throws and landed all 26 in the basket.',
-    unseen:'In simulation, every policy touched more than 98% of the incoming objects. Removing intercept prediction reduced the catch rate by 17.03 percentage points on 10 held-out objects.',
+    unseen:'All six policies made contact on over 98% of throws. Removing intercept prediction cost 17.03 percentage points in catch rate. Removing the pre-contact cushioning reward cost 6.15 points.',
     seen:'The policies trained on 40 objects spanning five shape families. Sparse ray tracing modeled occlusion in 25,000 parallel environments on a single GPU.'
   }
   const objects = {real:[12,'Objects tested'], unseen:[10,'Held-out objects'], seen:[40,'Training objects']}

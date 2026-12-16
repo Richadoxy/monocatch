@@ -65,9 +65,11 @@ nav a[aria-current],nav a:hover{color:var(--ink);text-decoration:underline;text-
 .hero-copy{text-align:center;width:100%;min-width:0}
 .partners{display:flex;align-items:center;justify-content:center;gap:1.25em;margin:0 auto clamp(22px,4svh,40px);font-size:clamp(12px,1.18vw,16px)}
 .partners::before{content:"";order:1;width:1px;height:2em;background:#c6ccd6}
-.partners a:first-child{width:11.85em}
+/* Match the visible ink. BrainCo has a 399 × 76 mark in a padded 490 × 166 file. */
+.partners a{display:block;height:2.26em;flex:none}
+.partners a:first-child{aspect-ratio:566/108}
 .partners img{width:100%;height:auto}
-.partners .brainco-mark{order:2;width:7.7em;overflow:hidden;position:relative;aspect-ratio:399/76}
+.partners .brainco-mark{order:2;overflow:hidden;position:relative;aspect-ratio:399/76}
 .brainco-mark img{position:absolute;max-width:none;width:122.81%;top:-59.21%;left:-11.53%}
 #project-film{background:var(--brand)}
 #project-film span{color:#d2dfef}
@@ -99,6 +101,16 @@ h1{font-weight:650;color:var(--brand);line-height:.89;letter-spacing:-.043em;fon
 .down{position:absolute;bottom:26px}
 .down:hover{transform:translateY(3px)}
 
+@media(max-width:940px){
+  .authors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(96%,580px);margin:auto;gap:5px 0;justify-items:center}
+  .authors li{grid-column:span 2}
+  .authors li:first-child{grid-column:2/span 2}
+}
+@media(max-width:549px){
+  .authors{grid-template-columns:repeat(6,minmax(0,1fr));width:min(96%,365px)}
+  .authors li:first-child{grid-column:span 2}
+  .authors li:nth-child(4),.authors li:nth-child(6){grid-column:2/span 2}
+}
 /* Research sections */
 .chapter{padding-block:clamp(94px,8vw,125px)}
 .dark{background:var(--night);color:#eef1f8;--muted:#a3abc2;--line:#ffffff1c;--accent:var(--bright)}
@@ -201,6 +213,38 @@ output,#sim-rate,#rate{white-space:nowrap;font-size:.93rem;font-weight:530}
 .clip:hover .video-btn,.clip:focus-visible .video-btn{background:var(--card);color:#4B6989}
 
 /* Evaluation */
+.paper-figures{margin:36px auto clamp(52px,6vw,84px)}
+.figure-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:26px}
+.figure-pair figure{display:grid;grid-template-rows:1fr auto;grid-row:span 2;grid-template-rows:subgrid;gap:20px}
+.figure-view{border-radius:var(--radius);background:var(--card);padding:clamp(18px,2vw,28px);position:relative;cursor:zoom-in;display:grid;place-items:center}
+.figure-art{display:block;min-width:0;width:100%}
+.figure-art img{width:100%;height:auto}
+.figure-art img+img{margin-top:8px}
+.expand-figure{position:absolute;right:10px;bottom:10px;display:grid;place-items:center;width:32px;height:32px;color:var(--brand);background:#fff;border-radius:50%;box-shadow:0 1px 6px #1d20303d;transition:background .18s,color .18s}
+.figure-view:is(:hover,:focus-visible) .expand-figure{background:var(--brand);color:white}
+.figure-pair figcaption{margin:0;font-size:clamp(15px,1.2vw,17px)}
+.figure-pair figcaption a{font:550 13px var(--mono);color:var(--accent);margin-right:10px}
+.figure-pair figcaption a:hover{text-decoration:underline}
+.figure-pair figcaption strong{font-size:clamp(19px,1.75vw,24px);line-height:1.24;letter-spacing:-.02em;color:var(--ink);font-weight:575}
+.figure-pair figcaption p{margin-top:8px}
+.rates-heading{font-size:clamp(29px,3vw,43px);font-weight:600;letter-spacing:-.03em}
+#figure-dialog{max-width:min(94vw,1170px);max-height:94svh}
+#figure-dialog .dialog-head{padding:12px 18px 12px 24px;position:sticky;top:0;background:white;border-bottom:1px solid var(--line)}
+#figure-dialog h2{font-size:clamp(16px,2vw,22px);font-weight:570;letter-spacing:-.015em}
+.figure-viewport{overflow:auto;max-height:calc(92svh - 78px);padding:16px;overscroll-behavior:contain}
+#figure-zoom{display:block;width:min(100%,var(--fit-width));margin:auto;cursor:zoom-in}
+#figure-zoom[aria-pressed=true]{width:max(135%,min(1440px,235vw));cursor:zoom-out}
+@media(max-width:760px){
+  .paper-figures{margin-top:24px}
+  .figure-pair{grid-template-columns:1fr;gap:32px;margin-top:18px}
+  .figure-pair figure{display:flex;flex-direction:column;min-width:0;gap:14px}
+  .figure-view{padding:20px 14px 25px}
+  .expand-figure{bottom:4px;right:5px;width:27px;height:27px;font-size:14px}
+  #figure-switch{width:100%;gap:5px}
+  #figure-switch button{flex:auto;padding:10px 4px;font-size:clamp(12px,3.4vw,14px)}
+  .figure-viewport{padding:10px}
+}
+
 #results-switch{margin:34px 0}
 .scores-overview{display:grid;grid-template-columns:repeat(3,1fr);margin:42px 0 32px}
 .score{font-size:17px;font-weight:460;color:var(--muted);text-align:center}
@@ -292,7 +336,7 @@ article p{font-size:1.09rem;line-height:1.55;color:var(--ink);margin-bottom:1em}
   :root{--gutter:5.6vw;--radius:14px}
   h1{font-size:17.3vw}
   .subtitle{font-size:clamp(17px,4.65vw,21px);margin-top:21px}
-  .authors{display:grid;grid-template-columns:repeat(3,max-content);gap:5px clamp(12px,4vw,22px);font-size:14px}
+  .authors{font-size:14px}
   .credit-line{font-size:12.5px;column-gap:13px}
   .chapter{padding-block:84px}
   h2,#task h2{font-size:clamp(32px,10vw,60px)}
@@ -363,8 +407,8 @@ article p{font-size:1.09rem;line-height:1.55;color:var(--ink);margin-bottom:1em}
   .actions{display:grid;grid-template-columns:repeat(2,max-content);gap:10px 8px;margin-top:22px}
   #project-film{grid-column:1/-1;justify-self:center}
   .actions .btn:disabled{height:36px}
-  .partners{font-size:clamp(11px,3.15vw,13px)}
-  .authors{font-size:clamp(12px,3.58vw,14px);column-gap:3.1vw}
+  .partners{font-size:min(3.36vw,13px)}
+  .authors{font-size:clamp(12px,3.58vw,14px)}
 }
 @media(min-width:701px) and (max-height:810px){
   .hero{padding-block:90px 75px}
